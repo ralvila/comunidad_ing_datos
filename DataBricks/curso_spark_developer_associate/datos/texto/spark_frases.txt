@@ -1,0 +1,25 @@
+Apache Spark es un motor unificado de análisis para el procesamiento de datos a gran escala.
+Spark ofrece APIs de alto nivel en Python, Scala, Java, R y SQL.
+Spark ejecuta el trabajo en paralelo sobre un cluster de máquinas.
+Un cluster de Spark tiene un driver y uno o varios executors.
+El driver planifica el trabajo y los executors ejecutan las tareas.
+Los datos se dividen en particiones y cada partición se procesa con una tarea.
+Spark guarda datos intermedios en memoria cuando es posible y por eso es rápido.
+Hadoop MapReduce escribe resultados intermedios en disco y por eso es más lento.
+Spark SQL permite consultar datos con SQL y con la API de DataFrames.
+Structured Streaming usa la misma API de DataFrames para datos en movimiento.
+MLlib es la librería de aprendizaje automático de Spark.
+La API de Pandas sobre Spark permite usar sintaxis de pandas con datos distribuidos.
+Spark Connect separa el cliente del servidor de Spark.
+Databricks es una plataforma de datos e inteligencia artificial construida sobre Spark.
+Databricks fue fundada por los creadores originales de Apache Spark.
+Delta Lake agrega transacciones ACID a los archivos de un data lake.
+Unity Catalog gobierna los datos y los permisos en Databricks.
+Los datos crecen en volumen, velocidad y variedad.
+Procesar muchos datos en una sola máquina tiene límites de memoria y de CPU.
+Escalar horizontalmente significa agregar más máquinas al cluster.
+Escalar verticalmente significa comprar una máquina más grande.
+Spark es tolerante a fallos porque puede recalcular particiones perdidas.
+La evaluación perezosa permite a Spark optimizar el plan antes de ejecutarlo.
+Una acción como count o show dispara la ejecución de un job.
+Una transformación como filter o select solo construye el plan.
