@@ -71,7 +71,7 @@ Los cambios principales:
 | 10 | [Window functions](bloque_10_window_functions/) | ✅ Disponible |
 | 11 | [Spark SQL](bloque_11_spark_sql/) (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | ✅ Disponible |
 | 12 | [UDF, Pandas UDF y Arrow](bloque_12_udf_pandas_udf/) UDF, Pandas UDF y Apache Arrow | ✅ Disponible |
-| 13 | Caché, persistencia, broadcast variables, accumulators y garbage collection | 🔜 |
+| 13 | [Caché, persistencia y variables compartidas](bloque_13_cache_persistencia/) Caché, persistencia, broadcast variables, accumulators y garbage collection | ✅ Disponible |
 | 14 | Arquitectura de ejecución (Catalyst, planes, AQE, repartition, coalesce) | 🔜 |
 | 15 | Optimización de rendimiento (shuffle, skew, pushdown, small files) | 🔜 |
 | 16 | Debugging y resolución de problemas (logs, Spark UI, errores comunes) | 🔜 |
@@ -108,6 +108,7 @@ curso_spark_developer_associate/
 ├── bloque_10_window_functions/ ← Bloque 10
 ├── bloque_11_spark_sql/ ← Bloque 11
 ├── bloque_12_udf_pandas_udf/ ← Bloque 12
+├── bloque_13_cache_persistencia/ ← Bloque 13
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

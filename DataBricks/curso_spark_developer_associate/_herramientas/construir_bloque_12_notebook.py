@@ -364,6 +364,7 @@ filas y filtra después.
              "https://docs.databricks.com/aws/en/udf/")]))
 nb.code('''
 import io
+import re
 from contextlib import redirect_stdout
 
 
@@ -381,11 +382,12 @@ con_udf = ventas.filter(es_app("canal"))
 for nombre, df in [("Nativa", con_nativa), ("UDF", con_udf)]:
     p = plan(df)
     print(f"{nombre:7} | ¿operador EvalPython?:", "EvalPython" in p,
-          "| ¿filtro empujado al Parquet?:", "EqualTo(canal" in p)
+          "| ¿filtro empujado al Parquet?:", bool(re.search(r"(PushedFilters|DataFilters): \\[[^\\]]*canal", p)))
 print("Mismo resultado:", con_nativa.count() == con_udf.count())
 ''')
 nb.md("""
-👆 Con la función nativa el filtro llega al lector de Parquet (`PushedFilters: [EqualTo(canal,app)]`), que puede
+👆 Con la función nativa el filtro llega al lector de Parquet (en Spark aparece como
+`PushedFilters: [EqualTo(canal,app)]`; en Photon, como `DataFilters: [(canal = app)]` en el `PhotonScan`), que puede
 saltarse bloques enteros del archivo. Con la UDF, Spark lee todo, envía la columna a Python y filtra al final.
 """)
 
