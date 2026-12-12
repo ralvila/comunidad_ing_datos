@@ -88,8 +88,12 @@ def contar_shuffles(df):
     Photon (Databricks serverless) los muestra como "PhotonShuffleExchangeSink".
     """
     total = 0
-    for linea in plan_fisico(df).splitlines():
+    lineas = plan_fisico(df).splitlines()
+    for i, linea in enumerate(lineas):
         if "Broadcast" in linea or "Reused" in linea:
+            continue
+        # Photon marca el broadcast en la línea anterior: "PhotonShuffleMapStage EXECUTOR_BROADCAST"
+        if "ShuffleExchangeSink" in linea and i > 0 and "BROADCAST" in lineas[i - 1].upper():
             continue
         if "ShuffleExchangeSink" in linea or re.search(r"\\bExchange (hash|range|roundrobin|single)", linea, re.IGNORECASE):
             total += 1
@@ -408,7 +412,11 @@ nb.code('''
 agrupado = ventas.groupBy("metodo_pago").count()
 
 print("spark.sql.shuffle.partitions =", spark.conf.get("spark.sql.shuffle.partitions"))
-print("AQE activo:", spark.conf.get("spark.sql.adaptive.enabled"))
+try:
+    print("AQE activo:", spark.conf.get("spark.sql.adaptive.enabled"))
+except Exception:
+    # En serverless esta configuración no se puede consultar: AQE siempre está activo.
+    print("AQE activo: no se puede consultar en serverless (allí siempre está activo)")
 
 # ¿En cuántas particiones quedó realmente el resultado del shuffle?
 particiones_resultado = (agrupado.select(F.spark_partition_id().alias("p")).distinct().count())
@@ -599,7 +607,7 @@ print("Shuffles en repartition(12).repartition(2):", contar_shuffles(r12.reparti
 
 nb.md("""
 ---
-### 🟣 Ejercicio 4 (súper difícil) · Diseña la consulta con menos shuffles
+### 🟣 Ejercicio 4 (súper difícil) · Diseña una consulta eficiente
 
 Necesitamos, **por país del cliente**, el número de clientes distintos que compraron por la `app`
 y el total vendido (`cantidad * precio_unitario * (1 - descuento)`), ordenado por total descendente.
@@ -627,7 +635,10 @@ nb.md("""
 * En nuestras pruebas ambas versiones muestran **3 shuffles**: el `groupBy`, uno adicional por
   `countDistinct` (que agrega en dos fases) y el `orderBy`. La diferencia está en **cuántos datos** viajan
   (menos columnas y menos filas en la optimizada), no en el número de `Exchange`.
-* **Lección:** el número de `Exchange` es el mejor indicador rápido del costo de una consulta.
+* En serverless también verás **3 y 3**: allí `clientes` se envía por broadcast automáticamente incluso
+  en la versión ingenua.
+* **Lección:** el número de `Exchange` es un buen indicador rápido del costo, pero no el único: también
+  importa **cuántas filas y columnas** viajan en cada shuffle.
 </details>
 """)
 nb.code('''
