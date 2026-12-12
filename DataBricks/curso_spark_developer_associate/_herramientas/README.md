@@ -78,6 +78,10 @@ python construir_bloque_17_notebook.py       # bloque 17: teoría
 python construir_bloque_17_pdf.py            # bloque 17: guía PDF (usa figuras_bloque_17.py)
 python construir_bloque_17_ejercicios.py     # bloque 17: ejercicios
 python construir_bloque_17_evaluacion.py     # bloque 17: evaluación + solucionario
+python construir_bloque_18_notebook.py       # bloque 18: teoría
+python construir_bloque_18_pdf.py            # bloque 18: guía PDF (usa figuras_bloque_18.py)
+python construir_bloque_18_ejercicios.py     # bloque 18: ejercicios
+python construir_bloque_18_evaluacion.py     # bloque 18: evaluación + solucionario
 python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
 python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
 cd ..
