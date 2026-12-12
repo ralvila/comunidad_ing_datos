@@ -23,7 +23,7 @@ con traducción al español**, con su solucionario explicado.
    (resumen en [`00_inicio/README.md`](00_inicio/README.md)): crear la cuenta gratuita e importar este repositorio.
 2. Sigue los bloques **en orden**. Dentro de cada bloque:
    notebook de teoría → guía PDF → cuaderno de ejercicios → evaluación → solucionario.
-3. Al terminar todos los bloques, presenta el [**examen final**](examen_final/) (45 preguntas, 90 minutos).
+3. Al terminar todos los bloques, presenta los simulacros del [**Bloque 22**](bloque_22_simulacros/); el **Simulacro C es el examen final** (45 preguntas, 90 minutos).
 
 ## 📋 Sobre el examen (guía oficial de agosto de 2026)
 
@@ -51,8 +51,7 @@ Los cambios principales:
 * ➕ **Nuevo Bloque 17 · Structured Streaming** (10 % del examen; no estaba en el plan original).
 * ➕ **Nuevo Bloque 18 · Spark Connect y modos de despliegue** (5 %).
 * ➕ **Nuevo Bloque 19 · Pandas API on Spark** (5 %).
-* ➕ **Examen final** (simulacro de 45 preguntas en inglés con traducción, ya disponible) y
-  **Bloque 22 · Simulacros adicionales**.
+* ➕ **Bloque 22 · Simulacros**: tres simulacros de 45 preguntas en inglés con traducción; el C es el examen final.
 * 🔀 El Bloque 8 (lectura/escritura) incorpora JDBC, SQL directo sobre archivos y tablas
   persistentes con `partitionBy`, `bucketBy` y `sortBy`, que la guía pide explícitamente.
 * 🔀 El Bloque 12 (UDF) incluye UDF con estado y Pandas UDF; el Bloque 13 incluye *garbage collection*.
@@ -80,8 +79,7 @@ Los cambios principales:
 | 19 | [Pandas API on Spark](bloque_19_pandas_api_spark/) | ✅ Disponible |
 | 20 | [Desarrollo en Databricks](bloque_20_desarrollo_databricks/) (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | ✅ Disponible |
 | 21 | [Buenas prácticas de desarrollo](bloque_21_buenas_practicas/) (clean code, modularidad, logging, testing) | ✅ Disponible |
-| 22 | [Simulacros adicionales](bloque_22_simulacros/) (2 simulacros de 45 preguntas, verificación en Spark, estrategia de examen) | ✅ Disponible |
-| 🏁 | [**Examen final del curso**](examen_final/): 45 preguntas en inglés con traducción y solucionario | ✅ Disponible |
+| 22 | [Simulacros y examen final](bloque_22_simulacros/) (3 simulacros de 45 preguntas; el C es el examen final 🏁) | ✅ Disponible |
 
 ## 📁 Estructura de carpetas
 
@@ -118,7 +116,6 @@ curso_spark_developer_associate/
 ├── bloque_20_desarrollo_databricks/ ← Bloque 20
 ├── bloque_21_buenas_practicas/ ← Bloque 21
 ├── bloque_22_simulacros/ ← Bloque 22
-├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
 

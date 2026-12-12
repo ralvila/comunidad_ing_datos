@@ -16,7 +16,7 @@ nb.md("""
 # Bloque 22 · Verificación de los simulacros
 
 **Curso:** Preparación para *Databricks Certified Associate Developer for Apache Spark*
-**Cuándo usarlo:** **después** de presentar y corregir los simulacros A y B (este notebook revela resultados).
+**Cuándo usarlo:** **después** de presentar y corregir los simulacros A y B (este notebook revela resultados). El Simulacro C se revisa con su solucionario.
 **Tiempo estimado:** 30 minutos
 
 > ⚠️ **No lo abras antes de presentar el simulacro.** Aquí se ejecuta el código de las preguntas y se ve el resultado.
@@ -45,6 +45,8 @@ print("Spark", spark.version)
 
 VISTAS = []
 for letra, preguntas in SIMULACROS.items():
+    if not any(p.get("verificar") for p in preguntas):
+        continue
     nb.md(f"## Simulacro {letra}")
     for n, p in enumerate(preguntas, start=1):
         if not p.get("verificar"):

@@ -1,18 +1,8 @@
 """
-Construye el examen final del curso (simulacro de certificación): 45 preguntas en inglés con
-traducción al español, más su solucionario con la explicación de cada opción.
-
-Distribución según la guía oficial (agosto 2026):
-  Arquitectura 9 · Spark SQL 9 · API DataFrame 14 · Troubleshooting/Tuning 4 ·
-  Structured Streaming 5 · Spark Connect 2 · Pandas API on Spark 2
-Los comportamientos de código se verificaron con Apache Spark 4.0.1.
+Simulacro C (Bloque 22): el antiguo examen final del curso. 45 preguntas en inglés con traducción, con la
+distribución de la guía oficial (agosto 2026). Los comportamientos de código se verificaron con Apache Spark 4.0.1.
 """
-from pathlib import Path
-
-from evaluacion import balancear, construir_evaluacion
-
-RAIZ = Path(__file__).resolve().parents[1]
-DESTINO = RAIZ / "examen_final" / "Examen_final_simulacro"
+from simulacros import A, C, D, PD, S, ST, T
 
 
 def q(tema, en, es, opciones, codigo=None, resumen=None, fijar=False, correcta=0):
@@ -22,10 +12,6 @@ def q(tema, en, es, opciones, codigo=None, resumen=None, fijar=False, correcta=0
         d["codigo"] = codigo
     return d
 
-
-A, S, D, T, ST, C, PD = ("1. Architecture and Components", "2. Using Spark SQL",
-                         "3. DataFrame/Dataset API", "4. Troubleshooting and Tuning",
-                         "5. Structured Streaming", "6. Spark Connect", "7. Pandas API on Spark")
 
 PREGUNTAS = [
     # ═════════════════════════ 1. ARCHITECTURE (9) ═════════════════════════
@@ -405,23 +391,3 @@ PREGUNTAS = [
        ("It does not require declaring a return type.", "No requiere declarar el tipo de retorno.", "pandas_udf requiere el tipo de retorno.")]),
 ]
 
-assert len(PREGUNTAS) == 45, len(PREGUNTAS)
-PREGUNTAS = balancear(PREGUNTAS, semilla=2026)
-
-if __name__ == "__main__":
-    construir_evaluacion(
-        PREGUNTAS, DESTINO,
-        titulo="Examen final del curso",
-        subtitulo="Simulacro de certificación · Databricks Certified Associate Developer for Apache Spark",
-        encabezado="Examen final", minutos=90,
-        instrucciones_extra=[
-            "La distribución de preguntas sigue la guía oficial: Arquitectura 9, Spark SQL 9, API de "
-            "DataFrames 14, Troubleshooting y Tuning 4, Structured Streaming 5, Spark Connect 2, "
-            "Pandas API on Spark 2.",
-            "En el código, <i>F</i> es <i>pyspark.sql.functions</i> y <i>Window</i> es <i>pyspark.sql.Window</i>.",
-            "Preséntalo cuando hayas terminado todos los bloques. Repite el simulacro hasta superar el 80 %.",
-        ],
-        nota_origen="Preguntas originales escritas para este curso siguiendo los objetivos de la guía oficial "
-                    "(agosto 2026) y el formato de los simuladores públicos de práctica (Udemy, CertSafari, Packt). "
-                    "No reproducen preguntas reales del examen ni de simuladores comerciales. Los resultados de "
-                    "código se verificaron con Apache Spark 4.0.1.")

@@ -21,7 +21,7 @@ def ciclo(destino):
             _flecha(ax, 0.3 + i * 5.0 - 0.75, 4.1, 0.3 + i * 5.0 - 0.05, 4.1)
     ax.annotate("", xy=(2.4, 2.9), xytext=(17.4, 2.9),
                 arrowprops=dict(arrowstyle="->", lw=1.6, color=TEXTO_2, connectionstyle="arc3,rad=-0.25"))
-    ax.text(10, 0.5, "Siguiente simulacro una semana después: A → B → examen final del curso. Meta: 80 % o más.",
+    ax.text(10, 0.5, "Siguiente simulacro una semana después: A → B → C (examen final). Meta: 80 % o más.",
             ha="center", fontsize=8, color=TEXTO)
     ax.text(10, 6.4, "Un simulacro solo sirve si se analiza cada error", ha="center", fontsize=9,
             color=TEXTO_2, fontweight="bold")

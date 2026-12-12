@@ -1,11 +1,12 @@
 """
-Construye los simulacros adicionales del Bloque 22: dos exámenes completos (A y B) de 45 preguntas en inglés con
+Construye los simulacros adicionales del Bloque 22: tres exámenes completos (A, B y C) de 45 preguntas en inglés con
 traducción al español, cada uno con su solucionario explicado. Misma distribución que la guía oficial.
 """
 from pathlib import Path
 
 import preguntas_simulacro_a
 import preguntas_simulacro_b
+import preguntas_simulacro_c
 from evaluacion import balancear, construir_evaluacion
 from simulacros import comprobar
 
@@ -15,6 +16,7 @@ CARPETA = RAIZ / "bloque_22_simulacros"
 SIMULACROS = {
     "A": balancear(preguntas_simulacro_a.PREGUNTAS, semilla=221),
     "B": balancear(preguntas_simulacro_b.PREGUNTAS, semilla=222),
+    "C": balancear(preguntas_simulacro_c.PREGUNTAS, semilla=2026),   # antiguo examen final
 }
 
 INSTRUCCIONES = [
@@ -27,15 +29,15 @@ INSTRUCCIONES = [
     "Registra tu nota por sección en la tabla de la guía del Bloque 22 para saber qué repasar.",
 ]
 NOTA = ("Preguntas originales escritas para este curso siguiendo los objetivos de la guía oficial (agosto 2026). "
-        "No reproducen preguntas reales del examen ni de simuladores comerciales, y no se repiten con el examen "
-        "final del curso. Los resultados de código se verificaron con Apache Spark 4.0.1 y en Databricks serverless.")
+        "No reproducen preguntas reales del examen ni de simuladores comerciales, y no se repiten entre los tres "
+        "simulacros. Los resultados de código se verificaron con Apache Spark 4.0.1 y en Databricks serverless.")
 
 if __name__ == "__main__":
     for letra, preguntas in SIMULACROS.items():
         comprobar(preguntas)
         construir_evaluacion(
             preguntas, CARPETA / f"B22_simulacro_{letra}",
-            titulo=f"Simulacro {letra}",
+            titulo=f"Simulacro {letra}" + (" · Examen final" if letra == "C" else ""),
             subtitulo="Bloque 22 · Simulacros adicionales · Databricks Certified Associate Developer for Apache Spark",
             encabezado=f"Bloque 22 · Simulacro {letra}", minutos=90,
             instrucciones_extra=INSTRUCCIONES, nota_origen=NOTA)

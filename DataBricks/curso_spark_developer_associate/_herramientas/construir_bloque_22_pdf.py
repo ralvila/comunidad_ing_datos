@@ -20,7 +20,7 @@ el += portada("Bloque 22<br/>Simulacros adicionales<br/>y estrategia de examen",
 
 el.append(P("Cómo usar este bloque", "h1"))
 el.append(P("Este bloque no trae teoría nueva: sirve para <b>medir</b> lo aprendido y <b>cerrar huecos</b> antes del "
-            "examen. Contiene dos simulacros completos (A y B) de 45 preguntas en inglés con traducción, sus "
+            "examen. Contiene tres simulacros completos (A, B y C; el C es el examen final del curso) de 45 preguntas en inglés con traducción, sus "
             "solucionarios explicados, un notebook que ejecuta en Spark el código de las preguntas y esta guía."))
 el.append(figura(fig["ciclo"], "Figura 1. Ciclo de estudio con cada simulacro.", 16))
 el += lista([
@@ -28,7 +28,7 @@ el += lista([
     "Ejecuta el notebook <i>B22_verificacion_simulacros</i> para las preguntas de código que fallaste.",
     "Anota tus aciertos por sección en la tabla de la sección 6 y repasa los bloques indicados.",
     "<b>Semana 2:</b> repite el ciclo con el Simulacro B.",
-    "<b>Semana 3:</b> presenta el examen final del curso (carpeta <i>examen_final</i>). Si superas el 80 % en los tres, "
+    "<b>Semana 3:</b> presenta el Simulacro C, el examen final del curso. Si superas el 80 % en los tres, "
     "estás listo para programar el examen real.",
 ], numerada=True)
 el.append(caja("alerta", "No memorices las respuestas. Las preguntas reales serán distintas: lo que se evalúa es "
@@ -105,7 +105,7 @@ el += tabla(["Días", "Actividad"], [
     ["6", "Repaso rápido de las guías PDF (tablas y cajas EXAMEN de cada bloque)"],
     ["7", "Simulacro B con cronómetro. Corrección y verificación"],
     ["8-11", "Repaso de las secciones débiles del Simulacro B; repite las evaluaciones de bloque falladas"],
-    ["12", "Examen final del curso"],
+    ["12", "Simulacro C (examen final del curso)"],
     ["13", "Repaso ligero de errores anotados. Nada de material nuevo"],
     ["14", "Descanso. Prueba técnica del equipo si el examen es en línea"],
 ], anchos=[0.8, 5.2])
@@ -114,7 +114,7 @@ el.append(SALTO())
 el.append(P("6. Registro de resultados", "h1"))
 el.append(P("Copia esta tabla en tu cuaderno y anota los aciertos de cada intento. Repasa cualquier sección por "
             "debajo del 70 %."))
-el += tabla(["Sección (preguntas)", "Simulacro A", "Simulacro B", "Examen final", "Meta"], [
+el += tabla(["Sección (preguntas)", "Simulacro A", "Simulacro B", "Simulacro C", "Meta"], [
     ["Architecture (9)", "", "", "", "7"],
     ["Spark SQL (9)", "", "", "", "7"],
     ["DataFrame API (14)", "", "", "", "11"],
