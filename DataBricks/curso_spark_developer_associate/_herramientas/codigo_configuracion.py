@@ -13,8 +13,9 @@ CODIGO_CONFIG = r'''
 CATALOGO = "workspace"   # Catálogo por defecto en Databricks Free Edition. Cámbialo si no tienes permisos.
 ESQUEMA = "curso_spark"
 VOLUMEN = "datos"
-URL_DATOS_GITHUB = ("https://raw.githubusercontent.com/ralvila/comunidad_ing_datos/main/"
-                    "DataBricks/curso_spark_developer_associate/datos")
+URL_REPO_RAW = "https://raw.githubusercontent.com/ralvila/comunidad_ing_datos"
+RAMAS = ["main", "curso-spark-developer-associate"]   # se prueba en este orden
+RUTA_EN_REPO = "DataBricks/curso_spark_developer_associate/datos"
 ARCHIVOS_DATOS = ["csv/clientes.csv", "csv/tiendas.csv", "csv/ventas.csv", "json/productos.json",
                   "parquet/ventas.parquet", "excel/tiendas.xlsx", "texto/spark_frases.txt"]
 
@@ -45,9 +46,17 @@ def _buscar_carpeta_datos():
 def _descargar_datos(destino):
     """Plan B: descarga los datos desde GitHub si el notebook se importó suelto."""
     import urllib.request
-    for rel in ARCHIVOS_DATOS:
-        Path(destino, rel).parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(f"{URL_DATOS_GITHUB}/{rel}", str(Path(destino, rel)))
+    for rama in RAMAS:
+        try:
+            for rel in ARCHIVOS_DATOS:
+                Path(destino, rel).parent.mkdir(parents=True, exist_ok=True)
+                urllib.request.urlretrieve(f"{URL_REPO_RAW}/{rama}/{RUTA_EN_REPO}/{rel}",
+                                           str(Path(destino, rel)))
+            return
+        except Exception as error:
+            ultimo_error = error
+    raise RuntimeError("No pude descargar los datos desde GitHub. Importa el repositorio completo "
+                       f"como Git folder (ver 00_inicio). Detalle: {ultimo_error}")
 
 
 if EN_DATABRICKS:
