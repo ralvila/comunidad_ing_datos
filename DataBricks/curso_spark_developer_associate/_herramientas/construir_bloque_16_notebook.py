@@ -349,6 +349,10 @@ nb.md(f"""
 Desde Spark 3.5, `pyspark.testing` incluye `assertDataFrameEqual` y `assertSchemaEqual`{sup(8)}: comparan DataFrames
 (sin importar el orden de las filas, por defecto) y muestran las diferencias de forma legible. Son la base de las
 pruebas unitarias con `pytest`.
+
+> ℹ️ En Databricks serverless puede aparecer antes un aviso *"Tried to attach usage logger
+> `pyspark.databricks.usage_logger`, but an exception was raised..."*. Es un mensaje interno de la plataforma, no un
+> error de tu prueba: si después ves ✅, la comparación pasó.
 """ + refs([(8, "PySpark: Testing PySpark", PYAPI + "getting_started/testing_pyspark.html")]))
 nb.code('''
 esperado = spark.createDataFrame([("app", 6632), ("tienda", 6686), ("web", 6682)], "canal string, count long")

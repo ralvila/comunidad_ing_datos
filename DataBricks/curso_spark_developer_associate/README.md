@@ -75,7 +75,7 @@ Los cambios principales:
 | 14 | [Arquitectura de ejecución](bloque_14_arquitectura_ejecucion/) (Catalyst, planes, AQE, repartition, coalesce) | ✅ Disponible |
 | 15 | [Optimización de rendimiento](bloque_15_optimizacion/) (shuffle, skew, pushdown, small files) | ✅ Disponible |
 | 16 | [Debugging y resolución de problemas](bloque_16_depuracion/) (logs, Spark UI, errores comunes) | ✅ Disponible |
-| 17 | **Structured Streaming** (micro-batch, output modes, sinks, watermarks, ventanas) | 🔜 Nuevo |
+| 17 | [Structured Streaming](bloque_17_structured_streaming/) (micro-batch, output modes, sinks, watermarks, ventanas) | ✅ Disponible |
 | 18 | **Spark Connect** y modos de despliegue (client, cluster, local) | 🔜 Nuevo |
 | 19 | **Pandas API on Spark** | 🔜 Nuevo |
 | 20 | Desarrollo en Databricks (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | 🔜 |
@@ -112,6 +112,7 @@ curso_spark_developer_associate/
 ├── bloque_14_arquitectura_ejecucion/ ← Bloque 14
 ├── bloque_15_optimizacion/ ← Bloque 15
 ├── bloque_16_depuracion/ ← Bloque 16
+├── bloque_17_structured_streaming/ ← Bloque 17
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

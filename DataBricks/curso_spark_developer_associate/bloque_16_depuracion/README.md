@@ -7,7 +7,7 @@ Spark UI, los logs y pruebas.
 |---|---|---|
 | 1 | 📓 [`B16_teoria_depuracion.ipynb`](B16_teoria_depuracion.ipynb): teoría, demos, referencias y 4 ejercicios resueltos | 3 h |
 | 2 | 📘 [`B16_guia_teorica.pdf`](B16_guia_teorica.pdf): guía con diagramas (anatomía de un error, dividir el pipeline), notas al pie, glosario | 1 h |
-| 3 | 🏋️ [`B16_ejercicios.ipynb`](B16_ejercicios.ipynb): 7 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2 h |
+| 3 | 🏋️ [`B16_ejercicios.ipynb`](B16_ejercicios.ipynb): 8 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2 h |
 | 4 | 📝 [`B16_evaluacion.pdf`](B16_evaluacion.pdf): 22 preguntas tipo examen | 45 min |
 | 5 | ✅ [`B16_evaluacion_solucionario.pdf`](B16_evaluacion_solucionario.pdf): respuestas con explicación de cada opción | 30 min |
 
