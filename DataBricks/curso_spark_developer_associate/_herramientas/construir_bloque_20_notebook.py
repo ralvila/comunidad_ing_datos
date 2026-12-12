@@ -286,6 +286,11 @@ transacciones** (`_delta_log/`) que aporta:
 | **Evolución del esquema** | `mergeSchema=true` añade columnas nuevas de forma controlada |
 | **Historial y *time travel*** | `DESCRIBE HISTORY`, `VERSION AS OF`, `TIMESTAMP AS OF`, `RESTORE` |
 | Mantenimiento | `OPTIMIZE` (compacta archivos), *liquid clustering*, `VACUUM` (borra archivos antiguos) |
+
+> ⚠️ **En Databricks serverless** la plataforma puede lanzar un `OPTIMIZE` automático (*auto compaction* u
+> *optimización predictiva*) justo después de un `UPDATE` o `DELETE`. Ese `OPTIMIZE` aparece como una versión más en
+> `DESCRIBE HISTORY`, así que **no supongas números de versión fijos**: consúltalos en el historial. Si una operación
+> coincide con ese `OPTIMIZE` puede fallar con `DELTA_CONCURRENT_WRITE`; basta con reintentarla.
 """ + refs([(9, "What is Delta Lake?", DBX + "delta/")]))
 nb.code('''
 T = tabla("b20_ventas_web")
@@ -435,7 +440,16 @@ if DELTA:
     n_antes = spark.table(T).count()
     spark.sql(f"DELETE FROM {T} WHERE metodo_pago = 'tarjeta_credito'")
     print("Antes:", n_antes, "| tras el borrado:", spark.table(T).count())
-    spark.sql(f"RESTORE TABLE {T} TO VERSION AS OF {antes}")
+    import time
+    for intento in range(1, 6):            # en serverless puede coincidir con un OPTIMIZE automático
+        try:
+            spark.sql(f"RESTORE TABLE {T} TO VERSION AS OF {antes}")
+            break
+        except Exception as e:
+            if "CONCURRENT" not in str(e).upper() or intento == 5:
+                raise
+            print(f"Escritura concurrente (intento {intento}); reintentamos en 3 s...")
+            time.sleep(3)
     print("Tras RESTORE:", spark.table(T).count())
     spark.sql(f"DESCRIBE HISTORY {T}").select("version", "operation").orderBy(F.desc("version")).show(3)
 ''')
