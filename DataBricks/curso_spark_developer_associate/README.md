@@ -70,9 +70,9 @@ Los cambios principales:
 | 09 | [Funciones de Spark SQL](bloque_09_funciones_sql/) (texto, fechas, condicionales, arrays, structs, maps, JSON) | ✅ Disponible |
 | 10 | [Window functions](bloque_10_window_functions/) | ✅ Disponible |
 | 11 | [Spark SQL](bloque_11_spark_sql/) (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | ✅ Disponible |
-| 12 | [UDF, Pandas UDF y Arrow](bloque_12_udf_pandas_udf/) UDF, Pandas UDF y Apache Arrow | ✅ Disponible |
-| 13 | [Caché, persistencia y variables compartidas](bloque_13_cache_persistencia/) Caché, persistencia, broadcast variables, accumulators y garbage collection | ✅ Disponible |
-| 14 | Arquitectura de ejecución (Catalyst, planes, AQE, repartition, coalesce) | 🔜 |
+| 12 | [UDF, Pandas UDF y Arrow](bloque_12_udf_pandas_udf/) (UDF de Python, funciones SQL, Pandas UDF, Apache Arrow) | ✅ Disponible |
+| 13 | [Caché, persistencia y variables compartidas](bloque_13_cache_persistencia/) (cache, persist, checkpoint, broadcast variables, accumulators, memoria y GC) | ✅ Disponible |
+| 14 | [Arquitectura de ejecución](bloque_14_arquitectura_ejecucion/) (Catalyst, planes, AQE, repartition, coalesce) | ✅ Disponible |
 | 15 | Optimización de rendimiento (shuffle, skew, pushdown, small files) | 🔜 |
 | 16 | Debugging y resolución de problemas (logs, Spark UI, errores comunes) | 🔜 |
 | 17 | **Structured Streaming** (micro-batch, output modes, sinks, watermarks, ventanas) | 🔜 Nuevo |
@@ -109,6 +109,7 @@ curso_spark_developer_associate/
 ├── bloque_11_spark_sql/ ← Bloque 11
 ├── bloque_12_udf_pandas_udf/ ← Bloque 12
 ├── bloque_13_cache_persistencia/ ← Bloque 13
+├── bloque_14_arquitectura_ejecucion/ ← Bloque 14
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

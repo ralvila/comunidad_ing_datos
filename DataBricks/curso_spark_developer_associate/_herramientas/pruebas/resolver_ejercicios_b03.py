@@ -52,7 +52,7 @@ def leer(ruta):
     raise ValueError(ext)
 archivos = []
 for raiz, dirs, nombres in os.walk(RUTA_DATOS):
-    dirs[:] = [d for d in dirs if not d.endswith(".parquet")]
+    dirs[:] = [d for d in dirs if not d.endswith(".parquet") and not d.startswith("_")]
     for n in nombres:
         if os.path.splitext(n)[1] in {".csv", ".json", ".parquet", ".txt", ".xlsx"}:
             archivos.append((n, os.path.join(raiz, n)))

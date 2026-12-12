@@ -245,13 +245,16 @@ Spark, eligiendo el lector según la **extensión**:
 
 Si la extensión no es ninguna de esas, la función debe lanzar `ValueError`.
 
-Después recorre **todas** las subcarpetas de `RUTA_DATOS` (ignora `README.md`) y construye `resultado_s2`: una
+Después recorre **todas** las subcarpetas de `RUTA_DATOS` (ignora `README.md` y la carpeta `_salidas`, donde
+escriben los ejercicios de otros bloques) y construye `resultado_s2`: una
 lista de tuplas `(nombre_archivo, filas)` **ordenada por nombre de archivo**.
 """,
           ["`os.walk(RUTA_DATOS)` recorre carpetas y archivos (funciona también con `/Volumes/...` en Databricks).",
            "`os.path.splitext(nombre)[1]` devuelve la extensión con el punto, por ejemplo `.csv`.",
            "Ojo: en Databricks, Spark puede escribir archivos ocultos; filtra solo las extensiones conocidas y "
-           "omite `README.md`. Ordena con `sorted(...)`."],
+           "omite `README.md`. Ordena con `sorted(...)`.",
+           "Para saltarte `_salidas` con `os.walk`, modifica la lista de carpetas en el sitio: "
+           "`dirs[:] = [d for d in dirs if not d.startswith(\"_\")]`."],
           "resultado_s2", ESPERADO["s2"])
 
 nb.md("""
