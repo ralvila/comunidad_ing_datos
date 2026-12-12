@@ -1,0 +1,21 @@
+id_tienda,nombre_tienda,pais,ciudad,metros_cuadrados
+1,TiendaDatos Bogotá,Colombia,Bogotá,234
+2,TiendaDatos Medellín,Colombia,Medellín,837
+3,TiendaDatos Cali,Colombia,Cali,509
+4,TiendaDatos Barranquilla,Colombia,Barranquilla,693
+5,TiendaDatos Bucaramanga,Colombia,Bucaramanga,437
+6,TiendaDatos CDMX,México,CDMX,199
+7,TiendaDatos Guadalajara,México,Guadalajara,758
+8,TiendaDatos Monterrey,México,Monterrey,792
+9,TiendaDatos Puebla,México,Puebla,633
+10,TiendaDatos Madrid,España,Madrid,864
+11,TiendaDatos Barcelona,España,Barcelona,316
+12,TiendaDatos Valencia,España,Valencia,437
+13,TiendaDatos Sevilla,España,Sevilla,106
+14,TiendaDatos Buenos Aires,Argentina,Buenos Aires,617
+15,TiendaDatos Córdoba,Argentina,Córdoba,392
+16,TiendaDatos Rosario,Argentina,Rosario,562
+17,TiendaDatos Santiago,Chile,Santiago,882
+18,TiendaDatos Valparaíso,Chile,Valparaíso,253
+19,TiendaDatos Lima,Perú,Lima,304
+20,TiendaDatos Arequipa,Perú,Arequipa,595

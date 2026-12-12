@@ -1,0 +1,31 @@
+# Herramientas (para quienes mantienen el curso)
+
+Los notebooks y PDF del curso se **generan con código**, para poder corregirlos y regenerarlos
+fácilmente. Los estudiantes no necesitan esta carpeta.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install pyspark==4.0.1 reportlab matplotlib nbformat pandas pyarrow openpyxl
+
+cd _herramientas
+python generar_datos.py                      # datos/ (deterministas)
+python construir_configuracion.py            # 00_inicio/00_configuracion.ipynb
+python construir_bloque_01_notebook.py       # notebook de teoría del bloque 1
+python construir_bloque_01_pdf.py            # guía teórica PDF
+python construir_bloque_01_ejercicios.py     # cuaderno de ejercicios (pistas + comprobaciones)
+python construir_bloque_01_evaluacion.py     # evaluación + solucionario PDF
+python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
+python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
+cd ..
+python _herramientas/probar_notebook.py bloque_01_fundamentos_big_data_spark/B01_teoria_fundamentos.ipynb
+```
+
+| Archivo | Función |
+|---|---|
+| `nb.py` | Construye notebooks `.ipynb` compatibles con Databricks. |
+| `codigo_configuracion.py` | Celda de configuración que se incrusta al inicio de cada notebook (define `RUTA_DATOS`). |
+| `evaluacion.py` | Genera evaluación + solucionario (soporta preguntas bilingües y explicación por opción). |
+| `pruebas/` | Pruebas de mantenimiento (por ejemplo, valida las comprobaciones de los ejercicios con soluciones de referencia; no compartir con estudiantes). |
+| `pdf_estilos.py` | Estilos comunes de los PDF (portada, cajas de tips, tablas, código, figuras y notas al pie con `{{nota: ...}}`). |
+| `figuras_bloque_XX.py` | Diagramas del bloque con matplotlib. |
+| `probar_notebook.py` | Ejecuta localmente todas las celdas de un notebook con PySpark (prueba automática). |
