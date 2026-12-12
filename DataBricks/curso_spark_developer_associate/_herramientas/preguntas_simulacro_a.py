@@ -314,7 +314,10 @@ df.select("amount", F.when(F.col("amount") > 100, "high").otherwise("low").alias
        ("200 MB", "200 MB", "Se confunde con las 200 particiones de shuffle."),
        ("0, broadcast is disabled by default", "0, el broadcast está desactivado por defecto", "Está activo por defecto.")], fijar=True,
       verificar='''
-print(spark.conf.get("spark.sql.autoBroadcastJoinThreshold"))
+try:
+    print(spark.conf.get("spark.sql.autoBroadcastJoinThreshold"))   # 10485760b = 10 MB
+except Exception as e:                                               # serverless no deja leer esta opción
+    print("no se puede leer en serverless:", type(e).__name__)
 '''),
 
     # ═════════════════════════ 5. STRUCTURED STREAMING (5) ═════════════════════════
