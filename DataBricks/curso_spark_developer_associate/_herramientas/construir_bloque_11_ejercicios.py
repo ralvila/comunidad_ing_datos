@@ -158,7 +158,8 @@ nb.md("""
 ---
 ## 🔴 Ejercicio D3 · Alcance de las vistas (sin comprobación automática)
 
-1. Crea `otra = spark.newSession()` y comprueba si ve la vista temporal `ventas`.
+1. Crea `otra = spark.newSession()` y comprueba si ve la vista temporal `ventas`. ⚠️ `newSession()` no existe en
+   Databricks serverless (Spark Connect): allí responde razonando, o hazlo en local o en un clúster clásico.
 2. Intenta crear una vista temporal global con `tiendas`. ¿Funciona en tu entorno? Si funciona, ¿la ve `otra`?
 3. ¿Por qué `CREATE VIEW esquema.v AS SELECT * FROM ventas` falla mientras `ventas` sea una vista temporal?
 """)

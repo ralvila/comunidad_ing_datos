@@ -27,8 +27,11 @@ resultado_d1 = (contar("Chile", 40), contar("Perú", 60), contar("x' OR '1'='1",
     WITH g AS (SELECT id_cliente, SUM(cantidad * precio_unitario * (1 - descuento)) AS total FROM ventas GROUP BY id_cliente)
     SELECT c.segmento, COUNT(*) AS n FROM g JOIN clientes c USING (id_cliente)
     WHERE g.total > (SELECT AVG(total) FROM g) GROUP BY c.segmento ORDER BY c.segmento""").collect()]''',
-'''otra = spark.newSession()
-print(otra.catalog.tableExists("ventas"))''',
+'''try:
+    otra = spark.newSession()
+    print(otra.catalog.tableExists("ventas"))
+except Exception as e:
+    print("newSession no disponible:", type(e).__name__)''',
 '''t = f"{ESQ}.b11e_pagos"
 spark.sql(f"DROP TABLE IF EXISTS {t}")
 spark.sql(f"CREATE TABLE {t} AS SELECT metodo_pago, COUNT(*) AS n FROM ventas GROUP BY metodo_pago")
