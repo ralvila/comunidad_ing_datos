@@ -374,7 +374,13 @@ operaciones = {
 }
 for nombre, df in operaciones.items():
     n = contar_shuffles(df)
-    print(f"{nombre:22s} → {n} shuffle(s)  {'(wide)' if n else '(narrow)'}")
+    if n:
+        etiqueta = "(wide)"
+    elif nombre.startswith("join"):
+        etiqueta = "(sin shuffle: broadcast; un join sigue siendo wide en teoría)"
+    else:
+        etiqueta = "(narrow)"
+    print(f"{nombre:22s} → {n} shuffle(s)  {etiqueta}")
 ''')
 nb.md("""
 > 💡 `union` es narrow: solo concatena las particiones de ambos DataFrames.
