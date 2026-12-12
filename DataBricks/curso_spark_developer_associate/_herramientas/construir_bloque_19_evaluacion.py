@@ -84,7 +84,7 @@ PREGUNTAS = [
       ("Crea una vista SQL.", "No.")),
     q("ops_on_diff_frames",
       "¿Qué controla compute.ops_on_diff_frames?",
-      ("Si se permiten operaciones entre DataFrames o Series de orígenes distintos, que requieren un join por el índice.", "Por defecto True en Spark 4."),
+      ("Si se permiten operaciones entre DataFrames o Series de orígenes distintos, que requieren un join por el índice.", "Su valor por defecto depende de la versión (True en Spark 4, False en Spark 3.5)."),
       ("Si se pueden unir DataFrames con merge.", "merge siempre se puede."),
       ("El número de particiones.", "No."),
       ("Si se muestran diferencias en assert.", "No.")),

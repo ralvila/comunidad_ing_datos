@@ -238,7 +238,7 @@ Se leen y cambian con `ps.get_option`, `ps.set_option`, `ps.reset_option` o, de 
 | Opción | Para qué |
 |---|---|
 | `compute.default_index_type` | Tipo de índice por defecto (sección 4) |
-| `compute.ops_on_diff_frames` | Permite operar columnas de **DataFrames distintos** (requiere un join interno). Por defecto `True` en Spark 4; `False` en Spark 3 |
+| `compute.ops_on_diff_frames` | Permite operar columnas de **DataFrames distintos** (requiere un join interno). El valor por defecto depende de la versión: `True` en Spark 4 y `False` en Spark 3.5 (es lo que trae hoy Databricks serverless). Por eso la celda inicial la fija en `True` |
 | `display.max_rows` | Filas que se muestran (por defecto 1000) |
 | `compute.shortcut_limit` | Filas que se traen para inferir tipos o mostrar resultados |
 | `compute.fail_on_ansi_mode` | Si falla con ANSI activo (por defecto `True`) |

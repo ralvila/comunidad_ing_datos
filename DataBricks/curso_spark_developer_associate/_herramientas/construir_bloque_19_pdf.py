@@ -65,7 +65,7 @@ el.append(SALTO())
 el.append(P("4. Opciones", "h1"))
 el += tabla(["Opción", "Para qué", "Por defecto"], [
     ["compute.default_index_type", "Índice generado", "distributed-sequence"],
-    ["compute.ops_on_diff_frames", "Operar DataFrames distintos (join interno)", "True (Spark 4)"],
+    ["compute.ops_on_diff_frames", "Operar DataFrames distintos (join interno)", "True en Spark 4, False en 3.5"],
     ["display.max_rows", "Filas mostradas", "1000"],
     ["compute.fail_on_ansi_mode", "Fallar con ANSI activo", "True"],
     ["plotting.backend", "Motor de gráficos", "plotly"],

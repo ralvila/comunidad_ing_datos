@@ -20,6 +20,10 @@ except Exception:
     ps.set_option("compute.fail_on_ansi_mode", False)     # plan B si el entorno no deja cambiar ANSI
 print("ANSI:", ANSI_ORIGINAL, "→", spark.conf.get("spark.sql.ansi.enabled", "?"))
 
+# Operar Series o DataFrames de orígenes distintos (sección 7). El valor por defecto depende
+# de la versión del cliente: True en Spark 4, False en Spark 3.5 (por ejemplo, Databricks serverless).
+ps.set_option("compute.ops_on_diff_frames", True)
+
 from pyspark.sql import functions as F
 import warnings
 from pyspark.pandas.utils import PandasAPIOnSparkAdviceWarning
