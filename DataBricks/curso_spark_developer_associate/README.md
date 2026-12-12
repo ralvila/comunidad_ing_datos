@@ -65,7 +65,7 @@ Los cambios principales:
 | 04 | [DataFrames y datos distribuidos](bloque_04_dataframes/) (schemas, tipos, filas, columnas, estructuras complejas) | ✅ Disponible |
 | 05 | [Transformaciones básicas](bloque_05_transformaciones_basicas/) (select, filtros, tipos, nulos, ordenamiento, estadísticas) | ✅ Disponible |
 | 06 | [Transformaciones avanzadas](bloque_06_transformaciones_avanzadas/) (groupBy, agregaciones, union, distinct, expresiones) | ✅ Disponible |
-| 07 | Joins (todos los tipos, broadcast join, optimización) | 🔜 |
+| 07 | [Joins](bloque_07_joins/) (todos los tipos, broadcast join, optimización) | ✅ Disponible |
 | 08 | Lectura y escritura de datos (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | 🔜 |
 | 09 | Funciones de Spark SQL (texto, fechas, condicionales, arrays, structs, maps, JSON) | 🔜 |
 | 10 | Window functions | 🔜 |
@@ -102,6 +102,7 @@ curso_spark_developer_associate/
 ├── bloque_04_dataframes/          ← Bloque 4
 ├── bloque_05_transformaciones_basicas/ ← Bloque 5
 ├── bloque_06_transformaciones_avanzadas/ ← Bloque 6
+├── bloque_07_joins/ ← Bloque 7
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
