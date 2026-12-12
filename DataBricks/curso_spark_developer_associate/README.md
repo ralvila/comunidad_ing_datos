@@ -69,7 +69,7 @@ Los cambios principales:
 | 08 | [Lectura y escritura de datos](bloque_08_lectura_escritura/) (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | ✅ Disponible |
 | 09 | [Funciones de Spark SQL](bloque_09_funciones_sql/) (texto, fechas, condicionales, arrays, structs, maps, JSON) | ✅ Disponible |
 | 10 | [Window functions](bloque_10_window_functions/) | ✅ Disponible |
-| 11 | Spark SQL (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | 🔜 |
+| 11 | [Spark SQL](bloque_11_spark_sql/) (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | ✅ Disponible |
 | 12 | UDF, Pandas UDF y Apache Arrow | 🔜 |
 | 13 | Caché, persistencia, broadcast variables, accumulators y garbage collection | 🔜 |
 | 14 | Arquitectura de ejecución (Catalyst, planes, AQE, repartition, coalesce) | 🔜 |
@@ -106,6 +106,7 @@ curso_spark_developer_associate/
 ├── bloque_08_lectura_escritura/ ← Bloque 8
 ├── bloque_09_funciones_sql/ ← Bloque 9
 ├── bloque_10_window_functions/ ← Bloque 10
+├── bloque_11_spark_sql/ ← Bloque 11
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

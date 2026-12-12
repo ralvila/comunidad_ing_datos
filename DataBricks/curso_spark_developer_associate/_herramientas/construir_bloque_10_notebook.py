@@ -265,7 +265,8 @@ w_todo = w_orden.rowsBetween(Window.unboundedPreceding, Window.unboundedFollowin
 ''')
 nb.md("""
 > 📝 **Examen:** fíjate en el grupo B: Tomás, Rita y Pablo tienen 80. Con el marco RANGE por defecto, los tres ven
-> la misma `suma_con_orden` (los empates entran juntos).
+> la misma `suma_con_orden` (los empates entran juntos). Y `last_por_defecto` les da a los tres el **mismo** alumno:
+> el último de los empatados, cuál de ellos sea depende del orden interno y **no es determinista**.
 """)
 
 nb.md(f"""
