@@ -36,7 +36,7 @@ Para traer actualizaciones del curso más adelante: abre el Git folder y pulsa *
 ```bash
 # Requiere Java 17 o superior y Python 3.10+
 python -m venv .venv && source .venv/bin/activate
-pip install pyspark==4.0.1 jupyter pandas pyarrow
+pip install pyspark jupyter pandas pyarrow openpyxl
 jupyter notebook
 ```
 
