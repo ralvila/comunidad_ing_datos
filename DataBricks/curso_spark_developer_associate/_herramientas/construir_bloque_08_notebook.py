@@ -590,6 +590,12 @@ print("Cantidad total del 15 de enero tras la corrección:",
       final.filter(F.col("dia") == "2025-01-15").agg(F.sum("cantidad")).first()[0])
 ''')
 
+nb.code('''
+# 🧹 Limpieza: borramos lo que escribió este cuaderno
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+print("Carpeta de salidas eliminada:", not Path(RUTA_SALIDA).exists())
+''')
+
 nb.md("""
 ## 15. Resumen
 

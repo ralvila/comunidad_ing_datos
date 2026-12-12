@@ -218,6 +218,12 @@ Después lee sin `mergeSchema` varias veces: ¿siempre obtienes las mismas colum
            "Sin `mergeSchema`, Spark toma el esquema de un archivo cualquiera."],
           "resultado_s2", ESPERADO["s2"])
 
+nb.code('''
+# 🧹 Limpieza: borramos lo que escribió este cuaderno
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+print("Carpeta de salidas eliminada:", not Path(RUTA_SALIDA).exists())
+''')
+
 nb.md("""
 ---
 ## 🏁 ¿Terminaste?
