@@ -333,9 +333,9 @@ with redirect_stdout(buffer):
 print("¿Poda de particiones en el plan?", "PartitionFilters" in buffer.getvalue() or "partition" in buffer.getvalue().lower())
 
 # Leer directamente una carpeta de partición: la columna canal ya NO aparece
-print(spark.read.parquet(f"{RUTA_SALIDA}/ventas_part/anio=2025/canal=web").columns[-2:])
+print("Sin basePath:", spark.read.parquet(f"{RUTA_SALIDA}/ventas_part/anio=2025/canal=web").columns[-2:])
 # ...salvo que indiques basePath
-print(spark.read.option("basePath", f"{RUTA_SALIDA}/ventas_part")
+print("Con basePath:", spark.read.option("basePath", f"{RUTA_SALIDA}/ventas_part")
            .parquet(f"{RUTA_SALIDA}/ventas_part/anio=2025/canal=web").columns[-2:])
 ''')
 

@@ -67,7 +67,7 @@ Los cambios principales:
 | 06 | [Transformaciones avanzadas](bloque_06_transformaciones_avanzadas/) (groupBy, agregaciones, union, distinct, expresiones) | ✅ Disponible |
 | 07 | [Joins](bloque_07_joins/) (todos los tipos, broadcast join, optimización) | ✅ Disponible |
 | 08 | [Lectura y escritura de datos](bloque_08_lectura_escritura/) (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | ✅ Disponible |
-| 09 | Funciones de Spark SQL (texto, fechas, condicionales, arrays, structs, maps, JSON) | 🔜 |
+| 09 | [Funciones de Spark SQL](bloque_09_funciones_sql/) (texto, fechas, condicionales, arrays, structs, maps, JSON) | ✅ Disponible |
 | 10 | Window functions | 🔜 |
 | 11 | Spark SQL (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | 🔜 |
 | 12 | UDF, Pandas UDF y Apache Arrow | 🔜 |
@@ -104,6 +104,7 @@ curso_spark_developer_associate/
 ├── bloque_06_transformaciones_avanzadas/ ← Bloque 6
 ├── bloque_07_joins/ ← Bloque 7
 ├── bloque_08_lectura_escritura/ ← Bloque 8
+├── bloque_09_funciones_sql/ ← Bloque 9
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
