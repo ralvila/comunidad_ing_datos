@@ -387,18 +387,19 @@ Spark admite columnas que contienen **varios valores**{sup(3)}:
 | Tipo | Ejemplo en productos.json | Cómo acceder |
 |---|---|---|
 | `struct` | `proveedor: {{nombre, pais}}` | `F.col("proveedor.pais")` o `F.col("proveedor").getField("pais")` |
-| `array` | `etiquetas: ["popular", "eco"]` | `F.col("etiquetas")[0]`, `F.size("etiquetas")`, `F.array_contains(...)`, `F.explode(...)` |
+| `array` | `etiquetas: ["popular", "eco"]` | `F.col("etiquetas")[0]` (falla si el array está vacío), `F.try_element_at("etiquetas", F.lit(1))`, `F.size("etiquetas")`, `F.array_contains(...)`, `F.explode(...)` |
 | `map` | `{{"color": "rojo"}}` | `F.col("atributos")["color"]`, `F.map_keys`, `F.map_values` |
 
 ```python
-productos.select("nombre", "proveedor.pais", F.col("etiquetas")[0].alias("primera_etiqueta"))
+productos.select("nombre", "proveedor.pais", F.try_element_at("etiquetas", F.lit(1)).alias("primera_etiqueta"))
 productos.select("nombre", F.explode("etiquetas").alias("etiqueta"))   # una fila por elemento
 productos.select("proveedor.*")                                       # despliega todos los campos del struct
 ```
 
 > ⚠️ En Spark 4 el **modo ANSI** está activado por defecto: un índice fuera de rango con `[i]`, `getItem(i)`
 > (base 0) o `F.element_at(col, i)` (base **1**) lanza el error `INVALID_ARRAY_INDEX`. Si el índice puede no
-> existir, usa `F.try_element_at` (devuelve `null`) o comprueba antes con `F.size`.
+> existir, usa `F.try_element_at` (devuelve `null`) o comprueba antes con `F.size`. En `productos.json` hay
+> productos con `etiquetas` vacío, por eso la celda siguiente usa `try_element_at`.
 """)
 nb.code('''
 productos = spark.read.json(f"{RUTA_DATOS}/json/productos.json")
@@ -407,7 +408,8 @@ productos.printSchema()
 productos.select(
     "nombre",
     F.col("proveedor.pais").alias("pais_proveedor"),
-    F.col("etiquetas")[0].alias("primera_etiqueta"),
+    # Algunos productos tienen etiquetas = [] : con ANSI, F.col("etiquetas")[0] fallaría.
+    F.try_element_at("etiquetas", F.lit(1)).alias("primera_etiqueta"),
     F.size("etiquetas").alias("n_etiquetas"),
     F.array_contains("etiquetas", "eco").alias("es_eco"),
 ).show(5, truncate=False)
