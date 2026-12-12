@@ -14,6 +14,10 @@ python construir_bloque_01_notebook.py       # notebook de teoría del bloque 1
 python construir_bloque_01_pdf.py            # guía teórica PDF
 python construir_bloque_01_ejercicios.py     # cuaderno de ejercicios (pistas + comprobaciones)
 python construir_bloque_01_evaluacion.py     # evaluación + solucionario PDF
+python construir_bloque_02_notebook.py       # bloque 2: teoría
+python construir_bloque_02_pdf.py            # bloque 2: guía PDF (usa figuras_bloque_02.py)
+python construir_bloque_02_ejercicios.py     # bloque 2: ejercicios
+python construir_bloque_02_evaluacion.py     # bloque 2: evaluación + solucionario
 python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
 python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
 cd ..

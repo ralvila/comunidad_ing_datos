@@ -60,7 +60,7 @@ Los cambios principales:
 | # | Bloque | Estado |
 |---|---|---|
 | 01 | [Fundamentos de Big Data y Apache Spark](bloque_01_fundamentos_big_data_spark/) | ✅ Disponible |
-| 02 | Arquitectura de Apache Spark (driver, executors, jobs, stages, tasks, DAG, shuffle, Spark UI) | 🔜 |
+| 02 | [Arquitectura de Apache Spark](bloque_02_arquitectura_spark/) (driver, executors, jobs, stages, tasks, DAG, shuffle, Spark UI) | ✅ Disponible |
 | 03 | Entorno de desarrollo (Spark local, Databricks Free Edition, SparkSession, notebooks) | 🔜 |
 | 04 | DataFrames y datos distribuidos (schemas, tipos, filas, columnas, estructuras complejas) | 🔜 |
 | 05 | Transformaciones básicas (select, filtros, tipos, nulos, ordenamiento, estadísticas) | 🔜 |
@@ -97,7 +97,7 @@ curso_spark_developer_associate/
 │   ├── B01_ejercicios.ipynb
 │   ├── B01_evaluacion.pdf
 │   └── B01_evaluacion_solucionario.pdf
-├── bloque_02_.../             ← (próximamente)
+├── bloque_02_arquitectura_spark/  ← Bloque 2 (disponible)
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
