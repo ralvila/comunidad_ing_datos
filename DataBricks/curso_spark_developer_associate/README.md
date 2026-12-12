@@ -79,7 +79,7 @@ Los cambios principales:
 | 18 | [Spark Connect](bloque_18_spark_connect_despliegue/) y modos de despliegue (client, cluster, local) | ✅ Disponible |
 | 19 | [Pandas API on Spark](bloque_19_pandas_api_spark/) | ✅ Disponible |
 | 20 | [Desarrollo en Databricks](bloque_20_desarrollo_databricks/) (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | ✅ Disponible |
-| 21 | Buenas prácticas de desarrollo (clean code, modularidad, logging, testing) | 🔜 |
+| 21 | [Buenas prácticas de desarrollo](bloque_21_buenas_practicas/) (clean code, modularidad, logging, testing) | ✅ Disponible |
 | 22 | **Simulacros adicionales** | 🔜 Nuevo |
 | 🏁 | [**Examen final del curso**](examen_final/): 45 preguntas en inglés con traducción y solucionario | ✅ Disponible |
 
@@ -116,6 +116,7 @@ curso_spark_developer_associate/
 ├── bloque_18_spark_connect_despliegue/ ← Bloque 18
 ├── bloque_19_pandas_api_spark/ ← Bloque 19
 ├── bloque_20_desarrollo_databricks/ ← Bloque 20
+├── bloque_21_buenas_practicas/ ← Bloque 21
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

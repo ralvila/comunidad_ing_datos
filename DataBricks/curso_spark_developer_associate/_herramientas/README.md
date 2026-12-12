@@ -90,6 +90,10 @@ python construir_bloque_20_notebook.py       # bloque 20: teoría
 python construir_bloque_20_pdf.py            # bloque 20: guía PDF (usa figuras_bloque_20.py)
 python construir_bloque_20_ejercicios.py     # bloque 20: ejercicios
 python construir_bloque_20_evaluacion.py     # bloque 20: evaluación + solucionario
+python construir_bloque_21_notebook.py       # bloque 21: teoría
+python construir_bloque_21_pdf.py            # bloque 21: guía PDF (usa figuras_bloque_21.py)
+python construir_bloque_21_ejercicios.py     # bloque 21: ejercicios
+python construir_bloque_21_evaluacion.py     # bloque 21: evaluación + solucionario
 python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
 python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
 cd ..
