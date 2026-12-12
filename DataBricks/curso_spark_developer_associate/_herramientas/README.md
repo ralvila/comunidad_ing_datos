@@ -94,6 +94,9 @@ python construir_bloque_21_notebook.py       # bloque 21: teoría
 python construir_bloque_21_pdf.py            # bloque 21: guía PDF (usa figuras_bloque_21.py)
 python construir_bloque_21_ejercicios.py     # bloque 21: ejercicios
 python construir_bloque_21_evaluacion.py     # bloque 21: evaluación + solucionario
+python construir_bloque_22_simulacros.py     # bloque 22: simulacros A y B + solucionarios (preguntas_simulacro_a/b.py)
+python construir_bloque_22_notebook.py       # bloque 22: notebook de verificación de los simulacros
+python construir_bloque_22_pdf.py            # bloque 22: guía del examen (usa figuras_bloque_22.py)
 python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
 python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
 cd ..

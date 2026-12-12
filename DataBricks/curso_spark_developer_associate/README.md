@@ -80,7 +80,7 @@ Los cambios principales:
 | 19 | [Pandas API on Spark](bloque_19_pandas_api_spark/) | ✅ Disponible |
 | 20 | [Desarrollo en Databricks](bloque_20_desarrollo_databricks/) (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | ✅ Disponible |
 | 21 | [Buenas prácticas de desarrollo](bloque_21_buenas_practicas/) (clean code, modularidad, logging, testing) | ✅ Disponible |
-| 22 | **Simulacros adicionales** | 🔜 Nuevo |
+| 22 | [Simulacros adicionales](bloque_22_simulacros/) (2 simulacros de 45 preguntas, verificación en Spark, estrategia de examen) | ✅ Disponible |
 | 🏁 | [**Examen final del curso**](examen_final/): 45 preguntas en inglés con traducción y solucionario | ✅ Disponible |
 
 ## 📁 Estructura de carpetas
@@ -117,6 +117,7 @@ curso_spark_developer_associate/
 ├── bloque_19_pandas_api_spark/ ← Bloque 19
 ├── bloque_20_desarrollo_databricks/ ← Bloque 20
 ├── bloque_21_buenas_practicas/ ← Bloque 21
+├── bloque_22_simulacros/ ← Bloque 22
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
