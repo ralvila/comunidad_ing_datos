@@ -114,14 +114,14 @@ ejercicio("m3", "🟡", "Proceso incremental",
 Crea la carpeta `m3` y un flujo con las ventas pagadas en `efectivo`, escrito en formato `parquet` en
 `f"{RUTA_SALIDA}/m3_salida"` con un checkpoint fijo. Luego:
 
-1. Haz llegar los meses 1 y 2 y ejecuta la consulta → `a` = filas leídas.
-2. Haz llegar el mes 3 y ejecútala otra vez → `b`.
-3. Ejecútala una tercera vez sin datos nuevos → `c`.
+1. Haz llegar los meses 1 y 2 y ejecuta la consulta → `a` = filas **nuevas en la salida**.
+2. Haz llegar el mes 3 y ejecútala otra vez → `b` = filas nuevas en la salida.
+3. Ejecútala una tercera vez sin datos nuevos → `c` = filas **leídas** de la fuente (`numInputRows`).
 
 Guarda `resultado_m3 = (a, b, c, filas_en_la_salida)`.
 """,
           ["Mete `writeStream ... start(ruta)` y `awaitTermination()` en una función y llámala tres veces.",
-           "El número de filas leídas es `sum(p[\"numInputRows\"] for p in q.recentProgress)`.",
+           "Filas nuevas = conteo de la carpeta de salida después − antes. Filas leídas = `sum(p[\"numInputRows\"] for p in q.recentProgress)` (cuenta las filas leídas de la fuente, antes del filtro).",
            "El filtro es una transformación sin estado: el sink de archivos solo admite `append`, que es el modo por defecto."],
           "resultado_m3", ESPERADO["m3"])
 

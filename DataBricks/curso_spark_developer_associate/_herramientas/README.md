@@ -5,7 +5,7 @@ fácilmente. Los estudiantes no necesitan esta carpeta.
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install pyspark==4.0.1 reportlab matplotlib nbformat pandas pyarrow openpyxl
+pip install pyspark==4.0.1 reportlab matplotlib nbformat "pandas>=2.2,<3" pyarrow openpyxl   # pandas 2.x: lo exige pyspark.pandas (Bloque 19)
 
 cd _herramientas
 python generar_datos.py                      # datos/ (deterministas)
@@ -82,6 +82,10 @@ python construir_bloque_18_notebook.py       # bloque 18: teoría
 python construir_bloque_18_pdf.py            # bloque 18: guía PDF (usa figuras_bloque_18.py)
 python construir_bloque_18_ejercicios.py     # bloque 18: ejercicios
 python construir_bloque_18_evaluacion.py     # bloque 18: evaluación + solucionario
+python construir_bloque_19_notebook.py       # bloque 19: teoría
+python construir_bloque_19_pdf.py            # bloque 19: guía PDF (usa figuras_bloque_19.py)
+python construir_bloque_19_ejercicios.py     # bloque 19: ejercicios
+python construir_bloque_19_evaluacion.py     # bloque 19: evaluación + solucionario
 python construir_tutorial_free_edition.py    # 00_inicio/Tutorial_Databricks_Free_Edition.pdf
 python construir_examen_final.py             # examen_final/ (45 preguntas EN/ES + solucionario)
 cd ..

@@ -77,7 +77,7 @@ Los cambios principales:
 | 16 | [Debugging y resolución de problemas](bloque_16_depuracion/) (logs, Spark UI, errores comunes) | ✅ Disponible |
 | 17 | [Structured Streaming](bloque_17_structured_streaming/) (micro-batch, output modes, sinks, watermarks, ventanas) | ✅ Disponible |
 | 18 | [Spark Connect](bloque_18_spark_connect_despliegue/) y modos de despliegue (client, cluster, local) | ✅ Disponible |
-| 19 | **Pandas API on Spark** | 🔜 Nuevo |
+| 19 | [Pandas API on Spark](bloque_19_pandas_api_spark/) | ✅ Disponible |
 | 20 | Desarrollo en Databricks (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | 🔜 |
 | 21 | Buenas prácticas de desarrollo (clean code, modularidad, logging, testing) | 🔜 |
 | 22 | **Simulacros adicionales** | 🔜 Nuevo |
@@ -114,6 +114,7 @@ curso_spark_developer_associate/
 ├── bloque_16_depuracion/ ← Bloque 16
 ├── bloque_17_structured_streaming/ ← Bloque 17
 ├── bloque_18_spark_connect_despliegue/ ← Bloque 18
+├── bloque_19_pandas_api_spark/ ← Bloque 19
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```

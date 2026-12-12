@@ -31,6 +31,9 @@ nb.md("""
 **Nivel:** Intermedio-avanzado (requiere los Bloques 5 a 10 y 14)
 **Tiempo estimado:** 3,5 horas
 
+> ⏱️ En Databricks Free Edition cada consulta de streaming tarda unos segundos en arrancar: ejecutar el notebook
+> completo lleva unos **10-12 minutos**. Es normal.
+
 > 📖 Los números en superíndice, como <sup>[1]</sup>, llevan a la lista **"Para profundizar"**.
 
 ---
@@ -277,6 +280,10 @@ Si la consulta se detiene (fallo, reinicio, o simplemente `availableNow` termin�
 checkpoint**, continúa exactamente donde se quedó: no vuelve a procesar los archivos ya leídos. Con una fuente que se
 puede releer (archivos, Kafka) y un sink idempotente (archivos, Delta), el resultado es **exactamente una vez**
 (*exactly-once*).
+
+> ℹ️ `numInputRows` cuenta las filas **leídas de la fuente**. En Databricks son todas las filas del archivo nuevo; en
+> Spark local el filtro `canal = 'web'` puede aplicarse ya al leer el JSON y el número sale menor. Lo importante es
+> que la segunda ejecución solo lee el archivo nuevo.
 
 > ⚠️ **Reglas del checkpoint:** una carpeta distinta para **cada** consulta; no la borres si quieres continuar; si
 > cambias mucho la consulta (por ejemplo, la agregación), usa un checkpoint nuevo.

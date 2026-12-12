@@ -212,6 +212,9 @@ gestor.
 > ⚠️ Propiedades como `spark.executor.memory` o `spark.executor.instances` se leen **al arrancar** la aplicación:
 > cambiarlas con `spark.conf.set` después no tiene efecto. Las de Spark SQL (`spark.sql.shuffle.partitions`) sí se
 > pueden cambiar en caliente.
+
+> ℹ️ En Databricks serverless verás `spark.sql.shuffle.partitions = auto` (Databricks lo ajusta solo) y el error
+> `CONFIG_NOT_AVAILABLE` para `spark.executor.memory`: los recursos los gestiona la plataforma.
 """ + refs([(4, "Spark Configuration", DOCS + "configuration.html")]))
 nb.code('''
 def recursos(ejecutores, nucleos, memoria_gb):

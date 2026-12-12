@@ -44,12 +44,15 @@ def ejecutar():
     q.awaitTermination()
     return sum(p["numInputRows"] for p in q.recentProgress)
 
+contar = lambda: spark.read.parquet(f"{RUTA_SALIDA}/m3_salida").count()
 llegar(E3, 1); llegar(E3, 2)
-a = ejecutar()
+ejecutar()
+a = contar()
 llegar(E3, 3)
-b = ejecutar()
+ejecutar()
+b = contar() - a
 c = ejecutar()
-resultado_m3 = (a, b, c, spark.read.parquet(f"{RUTA_SALIDA}/m3_salida").count())''',
+resultado_m3 = (a, b, c, contar())''',
 '''E4 = nueva_carpeta("d1")
 for mes in (1, 2, 3):
     llegar(E4, mes)
