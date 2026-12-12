@@ -312,6 +312,9 @@ nb.md(f"""
   `m[clave]`, `map_concat`, `explode` (devuelve `key` y `value`).
 * **Struct** (registro con campos): `struct(...)`, `named_struct`, acceso con `col.campo` o `col["campo"]`,
   `withField` / `dropFields` para modificar un campo sin reconstruir el struct{sup(8)}.
+
+> ⚠️ El **orden de las claves** dentro de un map no está garantizado (puede cambiar de una fila a otra o entre
+> ejecuciones). Si necesitas un orden, usa `array_sort(map_keys(m))`.
 """ + refs([(8, "PySpark API: Column.withField", "https://spark.apache.org/docs/latest/api/python/reference/pyspark.sql/api/pyspark.sql.Column.withField.html")]))
 nb.code('''
 # Map: métricas por canal en una sola columna
