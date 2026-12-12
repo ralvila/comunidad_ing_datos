@@ -1,293 +1,324 @@
-"""Construye la evaluación en PDF del Bloque 1 (preguntas tipo examen + solucionario)."""
+"""Construye la evaluación del Bloque 1 y su solucionario (dos PDF)."""
 from pathlib import Path
 
-from reportlab.lib.units import cm
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, Spacer
-
-from pdf_estilos import E, P, caja, construir, esc, lista, portada, tabla
+from evaluacion import balancear, construir_evaluacion
 
 RAIZ = Path(__file__).resolve().parents[1]
-DESTINO = RAIZ / "bloque_01_fundamentos_big_data_spark" / "B01_evaluacion.pdf"
+DESTINO = RAIZ / "bloque_01_fundamentos_big_data_spark" / "B01_evaluacion"
 
-# Cada pregunta: (enunciado, [opciones], índice_correcto, explicación, tema_guía_oficial, [código opcional])
+# La opción correcta se escribe siempre primero (correcta=0); balancear() la reubica.
 PREGUNTAS = [
-    ("¿Cuál de las siguientes afirmaciones describe mejor a Apache Spark?",
-     ["Una base de datos relacional optimizada para transacciones (OLTP).",
-      "Un motor unificado de análisis para procesamiento distribuido de datos a gran escala.",
-      "Un sistema de archivos distribuido que reemplaza a HDFS.",
-      "Una herramienta de visualización de datos para tableros de negocio."],
-     1, "Spark es un <b>motor de cómputo</b> analítico y distribuido. No almacena datos por sí mismo "
-        "(no es un sistema de archivos), no es una base de datos OLTP ni una herramienta de BI.",
-     "Arquitectura: ventajas de Spark"),
-    ("¿Cuál es la principal razón por la que Spark suele ser más rápido que Hadoop MapReduce?",
-     ["Spark está escrito en Python, que es más rápido que Java.",
-      "Spark mantiene los resultados intermedios en memoria siempre que puede, en vez de escribirlos en disco entre cada paso.",
-      "Spark no necesita un cluster: siempre corre en una sola máquina.",
-      "Spark replica tres veces cada dato para leerlo en paralelo."],
-     1, "MapReduce escribe en disco entre las fases map y reduce. Spark mantiene datos en memoria y "
-        "optimiza el plan completo. Spark está escrito en <b>Scala</b>, no en Python.",
-     "Arquitectura: ventajas de Spark"),
-    ("¿Cuál de las siguientes opciones es un <b>reto</b> (challenge) conocido al trabajar con Apache Spark?",
-     ["Spark no puede leer archivos Parquet.",
-      "Spark solo admite el lenguaje Scala.",
-      "Las operaciones que provocan shuffle pueden ser costosas porque mueven datos por la red.",
-      "Spark no puede procesar datos en streaming."],
-     2, "El <b>shuffle</b> implica serializar, escribir a disco y transferir datos por red entre "
-        "executors: es la operación más cara. Las demás opciones son falsas: Spark lee Parquet, "
-        "tiene APIs en Python/SQL/Java/R y ofrece Structured Streaming.",
-     "Arquitectura: retos de Spark"),
-    ("Un equipo tiene un DataFrame en el que el 40 % de las filas pertenecen a un mismo valor de "
-     "<i>id_cliente</i>. Al agrupar por <i>id_cliente</i>, una tarea tarda mucho más que el resto. ¿Cómo se llama este problema?",
-     ["Data skew (sesgo de datos).", "Lazy evaluation.", "Predicate pushdown.", "Column pruning."],
-     0, "Cuando una clave concentra muchos más datos, la partición correspondiente es enorme y su "
-        "tarea se convierte en el cuello de botella: es <b>data skew</b>. <i>Predicate pushdown</i> y "
-        "<i>column pruning</i> son optimizaciones, no problemas.",
-     "Troubleshooting y tuning: data skew"),
-    ("¿Qué significa que Spark escale <b>horizontalmente</b>?",
-     ["Que se puede aumentar la capacidad agregando más nodos al cluster.",
-      "Que solo puede crecer comprando una máquina con más memoria.",
-      "Que las tablas solo pueden crecer en número de columnas.",
-      "Que procesa los datos fila por fila de izquierda a derecha."],
-     0, "Escalar horizontalmente (<i>scale out</i>) es agregar máquinas. Comprar una máquina más grande "
-        "es escalar verticalmente (<i>scale up</i>).",
-     "Arquitectura: ventajas de Spark"),
-    ("En Spark, ¿cuál es la relación entre una <b>tarea (task)</b> y una <b>partición</b>?",
-     ["Una tarea procesa todas las particiones de un DataFrame.",
-      "Una tarea procesa exactamente una partición.",
-      "Una partición se divide entre todas las tareas disponibles.",
-      "No hay relación: las tareas solo se usan en streaming."],
-     1, "La tarea es la unidad mínima de trabajo y opera sobre <b>una</b> partición, usando <b>un</b> "
-        "core (slot) de un executor.",
-     "Arquitectura: jerarquía de ejecución"),
-    ("Un DataFrame tiene 12 particiones. El cluster tiene 2 executors con 3 cores cada uno. "
-     "Suponiendo tareas de igual duración, ¿cuántas rondas (waves) de tareas se necesitan en esa etapa?",
-     ["1", "2", "4", "12"],
-     1, "Hay 2 × 3 = 6 slots. Se ejecutan 6 tareas a la vez, así que 12 / 6 = <b>2 rondas</b>.",
-     "Arquitectura: particionamiento"),
-    ("¿Cuál de las siguientes afirmaciones sobre la API <b>Dataset</b> es correcta?",
-     ["Está disponible en Python y es la forma recomendada de trabajar en PySpark.",
-      "Es una API fuertemente tipada disponible en Scala y Java, pero no en Python.",
-      "Es la API de más bajo nivel de Spark, anterior a los RDDs.",
-      "Solo puede usarse con Structured Streaming."],
-     1, "En PySpark solo existen DataFrames. La API Dataset tipada es de Scala y Java; en Scala, "
-        "<i>DataFrame = Dataset[Row]</i>.",
-     "Arquitectura: DataFrames y Datasets"),
-    ("¿Cuál de los siguientes módulos de Spark permite procesar flujos de datos continuos usando la misma API de DataFrames?",
-     ["MLlib", "GraphX", "Structured Streaming", "Spark Core"],
-     2, "<b>Structured Streaming</b> trata un flujo como una tabla que crece sin fin y usa la API de DataFrames.",
-     "Arquitectura: módulos de Spark"),
-    ("Un analista acostumbrado a pandas quiere escalar su código a datos distribuidos cambiando lo "
-     "menos posible su sintaxis. ¿Qué módulo de Spark es el más adecuado?",
-     ["Pandas API on Spark (pyspark.pandas)", "GraphX", "Spark Connect", "MLlib"],
-     0, "La <b>Pandas API on Spark</b> (<i>import pyspark.pandas as ps</i>) ofrece una sintaxis "
-        "similar a pandas, pero ejecuta en Spark.",
-     "Pandas API on Spark: ventajas"),
-    ("¿Cuál de las siguientes es una <b>acción</b> en Spark?",
-     ["filter()", "withColumn()", "count()", "groupBy()"],
-     2, "<i>count()</i> devuelve un número al driver y dispara un job. <i>filter</i>, <i>withColumn</i> "
-        "y <i>groupBy</i> son transformaciones (perezosas).",
-     "Arquitectura: transformaciones vs acciones"),
-    ("Observa el siguiente código. ¿Cuántos jobs de Spark se ejecutan?",
-     ["Ninguno.", "Uno.", "Dos.", "Tres."],
-     0, "Solo hay transformaciones (<i>read</i> con esquema dado, <i>filter</i>, <i>select</i>). "
-        "Sin una acción, Spark no ejecuta nada: <b>lazy evaluation</b>. (Nota: si se usara "
-        "<i>inferSchema=True</i>, la lectura podría lanzar un job para inferir tipos; aquí el esquema es explícito.)",
-     "Arquitectura: lazy evaluation",
-     '''df = spark.read.schema("id INT, pais STRING, total DOUBLE").csv("/datos/ventas.csv")
-df2 = df.filter(df.total > 100)
-df3 = df2.select("pais", "total")'''),
-    ("¿Qué beneficio principal aporta la <b>evaluación perezosa</b> (lazy evaluation)?",
-     ["Garantiza que los datos se guarden siempre en disco.",
-      "Permite a Spark ver el plan completo y optimizarlo antes de ejecutarlo.",
-      "Hace que cada transformación se ejecute inmediatamente para detectar errores antes.",
-      "Elimina la necesidad de particionar los datos."],
-     1, "Al esperar una acción, el optimizador <b>Catalyst</b> puede reordenar filtros, eliminar "
-        "columnas innecesarias y elegir la mejor estrategia de join.",
-     "Arquitectura: lazy evaluation"),
-    ("¿Cómo logra Spark la tolerancia a fallos cuando se pierde una partición por la caída de un executor?",
-     ["Restaura la partición desde una copia de seguridad diaria.",
-      "Recalcula la partición perdida usando su linaje (lineage) de transformaciones.",
-      "Cancela la aplicación y pide al usuario volver a ejecutarla.",
-      "Cada partición se replica en todos los nodos del cluster."],
-     1, "Spark recuerda la secuencia de transformaciones que produjo cada partición (el <b>linaje</b>) "
-        "y vuelve a ejecutar solo lo necesario.",
-     "Arquitectura: componentes de Spark"),
-    ("¿Cuál es el riesgo de ejecutar <i>df.collect()</i> sobre un DataFrame con miles de millones de filas?",
-     ["Ninguno: collect() solo devuelve el esquema.",
-      "Puede agotar la memoria del driver, porque todas las filas se envían a ese único proceso.",
-      "Borra el DataFrame de la memoria de los executors.",
-      "Convierte el DataFrame en una tabla Delta."],
-     1, "<i>collect()</i> trae <b>todas</b> las filas al driver. Con datos grandes provoca "
-        "<i>OutOfMemoryError</i>. Usa <i>take(n)</i>, <i>limit(n)</i> o agrega antes.",
-     "Arquitectura: driver"),
-    ("¿Qué indica un nodo <b>Exchange</b> en el plan físico que muestra <i>explain()</i>?",
-     ["Que se está leyendo un archivo CSV.",
-      "Que hay un shuffle: los datos se redistribuyen entre particiones.",
-      "Que la consulta fue cancelada.",
-      "Que se ha creado una vista temporal."],
-     1, "<b>Exchange</b> = intercambio de datos entre particiones (shuffle). Aparece en "
-        "<i>groupBy</i>, joins sin broadcast, <i>orderBy</i>, <i>repartition</i>, <i>distinct</i>, etc.",
-     "Troubleshooting y tuning: shuffles"),
-    ("¿En qué lenguaje está escrito principalmente el núcleo de Apache Spark?",
-     ["Python", "Scala", "C++", "Go"],
-     1, "Spark está escrito en <b>Scala</b> y se ejecuta sobre la JVM. PySpark es una API de Python "
-        "que se comunica con la JVM.",
-     "Arquitectura: componentes de Spark"),
-    ("¿Cuál de las siguientes afirmaciones sobre <i>display(df)</i> es correcta?",
-     ["Es parte de la API estándar de Apache Spark y funciona en cualquier entorno.",
-      "Es una función de Databricks que muestra un DataFrame como tabla interactiva.",
-      "Es una transformación perezosa.",
-      "Es equivalente a df.write.save()."],
-     1, "<i>display()</i> es exclusiva de los notebooks de Databricks. En Spark estándar se usa "
-        "<i>df.show()</i>. El examen usa la API estándar.",
-     "Desarrollo en Databricks"),
-    ("¿Qué característica distingue a un <b>Lakehouse</b> de un Data Lake tradicional?",
-     ["El Lakehouse no usa almacenamiento en la nube.",
-      "El Lakehouse agrega una capa de tablas con transacciones ACID y gobierno sobre los archivos del lago.",
-      "El Lakehouse solo almacena datos no estructurados.",
-      "El Lakehouse no se puede consultar con SQL."],
-     1, "Un Lakehouse (por ejemplo con <b>Delta Lake</b>) mantiene los archivos en almacenamiento barato "
-        "pero añade transacciones ACID, esquema y gobierno.",
-     "Contexto Databricks"),
-    ("En Databricks con Unity Catalog, ¿cómo se identifica completamente una tabla?",
-     ["tabla", "esquema.tabla", "catalogo.esquema.tabla", "workspace/carpeta/tabla"],
-     2, "Unity Catalog usa un espacio de nombres de <b>tres niveles</b>: <i>catalogo.esquema.tabla</i>.",
-     "Desarrollo en Databricks"),
-    ("Un compañero ejecuta su notebook en cómputo <b>serverless</b> de Databricks y obtiene un error al usar "
-     "<i>spark.sparkContext</i>. ¿Cuál es la explicación más probable?",
-     ["Serverless no soporta Python.",
-      "Serverless usa Spark Connect, donde el cliente no tiene acceso directo al SparkContext de la JVM.",
-      "El SparkContext solo existe en Spark 1.x.",
-      "Debe reiniciar el cluster para que aparezca el SparkContext."],
-     1, "Con <b>Spark Connect</b> el cliente envía planes lógicos al servidor por gRPC; APIs de bajo nivel "
-        "como <i>sparkContext</i> y los RDDs no están disponibles desde el cliente.",
-     "Spark Connect"),
-    ("¿Cuál de las siguientes afirmaciones sobre la elección entre pandas y Spark es <b>más</b> acertada?",
-     ["Spark siempre es más rápido que pandas, sin importar el tamaño de los datos.",
-      "pandas puede ser más simple y rápido para datos que caben en la memoria de una máquina; Spark destaca cuando los datos o el cómputo deben distribuirse.",
-      "pandas es distribuido y Spark no.",
-      "Spark no puede convertir sus resultados a pandas."],
-     1, "Spark tiene sobrecosto de coordinación. Para pocos MB, pandas suele ganar. Desconfía de "
-        "opciones con <i>siempre</i> o <i>nunca</i>.",
-     "Arquitectura: ventajas y retos"),
-    ("¿Cuál de los siguientes pares <b>transformación / acción</b> está correctamente clasificado?",
-     ["orderBy() es una acción; show() es una transformación.",
-      "select() es una transformación; take(5) es una acción.",
-      "join() es una acción; collect() es una transformación.",
-      "count() es una transformación; filter() es una acción."],
-     1, "<i>select</i> devuelve un nuevo DataFrame sin ejecutar nada; <i>take(5)</i> devuelve una lista "
-        "de filas al driver y dispara un job.",
-     "Arquitectura: transformaciones vs acciones"),
-    ("¿Cuál de estos fenómenos es una consecuencia de tener <b>muy pocas</b> particiones en un cluster grande?",
-     ["Se generan demasiadas tareas pequeñas y aumenta la sobrecarga de planificación.",
-      "Muchos cores quedan ociosos y se desaprovecha el paralelismo; además, cada partición es grande y puede no caber en memoria.",
-      "Spark deja de ser tolerante a fallos.",
-      "No es posible ejecutar acciones."],
-     1, "Si hay menos particiones que cores, algunos cores no reciben trabajo. Particiones muy grandes "
-        "también pueden causar <i>spill</i> a disco. El extremo opuesto (demasiadas particiones) genera sobrecarga.",
-     "Troubleshooting y tuning: particionamiento"),
-    ("¿Qué opción describe correctamente el resultado del siguiente código?",
-     ["Imprime 2 filas, una por cada valor distinto de canal.",
-      "Lanza un error porque groupBy requiere una agregación explícita como agg().",
-      "Imprime el número de filas de cada canal: es una tabla con columnas canal y count.",
-      "No imprime nada porque no hay acciones."],
-     2, "<i>groupBy(...).count()</i> es una transformación que crea las columnas <i>canal</i> y "
-        "<i>count</i>; <i>show()</i> es la acción que la imprime. El número de filas depende de cuántos "
-        "canales distintos existan (en nuestros datos hay 3: tienda, web y app).",
-     "API DataFrame: agregaciones",
-     '''ventas.groupBy("canal").count().show()'''),
+    {"tema": "Arquitectura: qué es Spark",
+     "pregunta": "¿Cuál de las siguientes afirmaciones describe mejor a Apache Spark?",
+     "opciones": [
+         ("Un motor unificado de análisis para procesamiento distribuido de datos a gran escala.",
+          "Es la definición oficial: Spark es un motor de cómputo que reparte el trabajo en un cluster y sirve para SQL, batch, streaming y ML."),
+         ("Una base de datos relacional optimizada para transacciones (OLTP).",
+          "Spark no almacena datos ni gestiona transacciones fila a fila; es un motor analítico (OLAP)."),
+         ("Un sistema de archivos distribuido que reemplaza a HDFS.",
+          "Spark no es almacenamiento: lee y escribe en HDFS, S3, ADLS, GCS o volúmenes, pero no los reemplaza."),
+         ("Una herramienta de visualización de datos para tableros de negocio.",
+          "Eso describe a Power BI o Tableau. Spark puede alimentar esas herramientas, pero no es una herramienta de BI."),
+     ], "correcta": 0, "resumen": "Spark = motor de cómputo distribuido y unificado, no almacenamiento ni base de datos."},
+
+    {"tema": "Arquitectura: ventajas de Spark",
+     "pregunta": "¿Cuál es la principal razón por la que Spark suele ser más rápido que Hadoop MapReduce?",
+     "opciones": [
+         ("Mantiene los resultados intermedios en memoria siempre que puede, en vez de escribirlos en disco entre cada paso.",
+          "MapReduce escribe a disco entre map y reduce; Spark encadena operaciones en memoria y además optimiza el plan completo."),
+         ("Spark está escrito en Python, que es más rápido que Java.",
+          "Falso dos veces: Spark está escrito en Scala (JVM), y Python no es más rápido que Java."),
+         ("Spark no necesita un cluster: siempre corre en una sola máquina.",
+          "Spark puede correr en local, pero su propósito es distribuir el trabajo en un cluster."),
+         ("Spark replica tres veces cada dato para leerlo en paralelo.",
+          "La replicación triple es una característica de HDFS (almacenamiento), no la causa de la velocidad de Spark."),
+     ], "correcta": 0, "resumen": "Memoria + optimización del plan = velocidad."},
+
+    {"tema": "Arquitectura: retos de Spark",
+     "pregunta": "¿Cuál de las siguientes opciones es un <b>reto</b> (challenge) conocido al trabajar con Apache Spark?",
+     "opciones": [
+         ("Las operaciones que provocan shuffle pueden ser costosas porque mueven datos por la red.",
+          "El shuffle serializa datos, los escribe a disco y los envía entre executors: es la operación más cara de Spark."),
+         ("Spark no puede leer archivos Parquet.",
+          "Parquet es uno de los formatos nativos de Spark y el más recomendado para análisis."),
+         ("Spark solo admite el lenguaje Scala.",
+          "Spark ofrece APIs en Python, SQL, Scala, Java y R. El examen es completamente en Python."),
+         ("Spark no puede procesar datos en streaming.",
+          "Structured Streaming es un módulo oficial de Spark y vale el 10 % del examen."),
+     ], "correcta": 0, "resumen": "Retos reales: shuffle, memoria, skew, archivos pequeños, tuning, depuración."},
+
+    {"tema": "Troubleshooting y tuning: data skew",
+     "pregunta": "En un DataFrame, el 40 % de las filas tiene el mismo valor de <i>id_cliente</i>. Al agrupar por <i>id_cliente</i>, una tarea tarda mucho más que el resto. ¿Cómo se llama este problema?",
+     "opciones": [
+         ("Data skew (sesgo de datos).",
+          "Una clave concentra muchos más datos, su partición queda enorme y su tarea se vuelve el cuello de botella."),
+         ("Lazy evaluation.",
+          "La evaluación perezosa es la forma en que Spark difiere la ejecución hasta una acción; no causa tareas desbalanceadas."),
+         ("Predicate pushdown.",
+          "Es una optimización que envía los filtros al lector de datos para leer menos; no es un problema."),
+         ("Column pruning.",
+          "Es una optimización que lee solo las columnas necesarias; no es un problema."),
+     ], "correcta": 0, "resumen": "Tarea mucho más lenta que las demás en la misma etapa = sospecha de skew."},
+
+    {"tema": "Arquitectura: escalabilidad",
+     "pregunta": "¿Qué significa que Spark escale <b>horizontalmente</b>?",
+     "opciones": [
+         ("Que se puede aumentar la capacidad agregando más nodos al cluster.",
+          "Escalar horizontalmente (scale out) es sumar máquinas que trabajan en paralelo: la filosofía de Spark."),
+         ("Que solo puede crecer comprando una máquina con más memoria.",
+          "Eso es escalar verticalmente (scale up), que tiene un límite físico y un costo creciente."),
+         ("Que las tablas solo pueden crecer en número de columnas.",
+          "El término no se refiere a la forma de las tablas sino a la infraestructura de cómputo."),
+         ("Que procesa los datos fila por fila de izquierda a derecha.",
+          "No tiene relación con el escalado; además Spark procesa particiones en paralelo, no fila por fila en orden."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: jerarquía de ejecución",
+     "pregunta": "En Spark, ¿cuál es la relación entre una <b>tarea (task)</b> y una <b>partición</b>?",
+     "opciones": [
+         ("Una tarea procesa exactamente una partición.",
+          "La tarea es la unidad mínima de trabajo: aplica las operaciones de una etapa a una partición, en un core."),
+         ("Una tarea procesa todas las particiones de un DataFrame.",
+          "Si fuera así no habría paralelismo. Hay tantas tareas como particiones en cada etapa."),
+         ("Una partición se divide entre todas las tareas disponibles.",
+          "Es al revés: la partición es indivisible para una tarea; cada tarea toma una partición completa."),
+         ("No hay relación: las tareas solo se usan en streaming.",
+          "Las tareas existen en todo procesamiento de Spark, batch o streaming."),
+     ], "correcta": 0, "resumen": "1 tarea = 1 partición = 1 core (slot) durante su ejecución."},
+
+    {"tema": "Arquitectura: particionamiento",
+     "pregunta": "Un DataFrame tiene 12 particiones. El cluster tiene 2 executors con 3 cores cada uno. Suponiendo tareas de igual duración, ¿cuántas rondas (waves) de tareas se necesitan en esa etapa?",
+     "opciones": [
+         ("1", "Solo habría 1 ronda si hubiera al menos 12 slots; aquí hay 6."),
+         ("2", "2 executors × 3 cores = 6 slots; 12 tareas / 6 slots = 2 rondas."),
+         ("4", "Saldría si hubiera 3 slots; aquí hay 6."),
+         ("12", "Saldría si se ejecutara una tarea a la vez, pero hay 6 slots en paralelo."),
+     ], "correcta": 1, "fijar_orden": True,
+     "resumen": "Rondas = particiones / (executors × cores por executor), redondeando hacia arriba."},
+
+    {"tema": "Arquitectura: DataFrames y Datasets",
+     "pregunta": "¿Cuál de las siguientes afirmaciones sobre la API <b>Dataset</b> es correcta?",
+     "opciones": [
+         ("Es una API fuertemente tipada disponible en Scala y Java, pero no en Python.",
+          "Python es de tipado dinámico, por eso PySpark solo ofrece DataFrames. En Scala, DataFrame = Dataset[Row]."),
+         ("Está disponible en Python y es la forma recomendada de trabajar en PySpark.",
+          "En PySpark no existe la API Dataset tipada; lo recomendado es la API de DataFrames."),
+         ("Es la API de más bajo nivel de Spark, anterior a los RDDs.",
+          "La API de más bajo nivel es RDD. Datasets llegaron después (Spark 1.6/2.0) y se optimizan con Catalyst."),
+         ("Solo puede usarse con Structured Streaming.",
+          "Datasets se usan en batch y en streaming, en Scala y Java."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: módulos de Spark",
+     "pregunta": "¿Qué módulo de Spark procesa flujos de datos continuos usando la misma API de DataFrames?",
+     "opciones": [
+         ("Structured Streaming", "Trata un flujo como una tabla que crece sin fin y reutiliza la API de DataFrames y SQL."),
+         ("MLlib", "Es la librería de machine learning; no está diseñada para ingerir flujos."),
+         ("GraphX", "Es para procesamiento de grafos, basado en RDDs."),
+         ("Spark Core", "Es el motor base sobre el que corren todos los módulos, pero no es la API de streaming."),
+     ], "correcta": 0},
+
+    {"tema": "Pandas API on Spark: ventajas",
+     "pregunta": "Un analista acostumbrado a pandas quiere escalar su código a datos distribuidos cambiando lo menos posible su sintaxis. ¿Qué módulo es el más adecuado?",
+     "opciones": [
+         ("Pandas API on Spark (pyspark.pandas)", "Ofrece una API casi igual a pandas (import pyspark.pandas as ps) pero ejecuta de forma distribuida."),
+         ("GraphX", "Sirve para grafos y no se usa desde Python."),
+         ("Spark Connect", "Es una arquitectura cliente-servidor; no cambia la sintaxis que se usa para manipular datos."),
+         ("MLlib", "Es para machine learning, no para reemplazar código de pandas."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: transformaciones vs acciones",
+     "pregunta": "¿Cuál de las siguientes es una <b>acción</b> en Spark?",
+     "opciones": [
+         ("count()", "Devuelve un número al driver, por lo que obliga a ejecutar el plan: lanza un job."),
+         ("filter()", "Es una transformación: devuelve un nuevo DataFrame sin procesar datos."),
+         ("withColumn()", "Es una transformación: agrega o reemplaza una columna en el plan."),
+         ("groupBy()", "Devuelve un GroupedData; junto con agg() o count() sigue siendo una transformación."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: lazy evaluation",
+     "pregunta": "Observa el siguiente código. ¿Cuántos jobs de Spark se ejecutan?",
+     "codigo": 'df = spark.read.schema("id INT, pais STRING, total DOUBLE").csv("/datos/ventas.csv")\n'
+               'df2 = df.filter(df.total > 100)\ndf3 = df2.select("pais", "total")',
+     "opciones": [
+         ("Ninguno.", "Solo hay transformaciones y el esquema es explícito, así que Spark no necesita leer datos todavía."),
+         ("Uno.", "Habría un job si se llamara una acción (show, count...) o si se usara inferSchema, que lee datos para adivinar tipos."),
+         ("Dos.", "No hay ninguna acción que dispare jobs."),
+         ("Tres.", "Contar una línea = un job es un error común: las transformaciones no generan jobs."),
+     ], "correcta": 0, "fijar_orden": True,
+     "resumen": "Sin acción no hay ejecución. Ojo: inferSchema=True sí puede lanzar un job al leer."},
+
+    {"tema": "Arquitectura: lazy evaluation",
+     "pregunta": "¿Qué beneficio principal aporta la <b>evaluación perezosa</b> (lazy evaluation)?",
+     "opciones": [
+         ("Permite a Spark ver el plan completo y optimizarlo antes de ejecutarlo.",
+          "Con todas las transformaciones a la vista, Catalyst reordena filtros, poda columnas y elige estrategias de join."),
+         ("Garantiza que los datos se guarden siempre en disco.",
+          "La evaluación perezosa no decide dónde se guardan los datos."),
+         ("Hace que cada transformación se ejecute inmediatamente para detectar errores antes.",
+          "Es lo contrario: las transformaciones no se ejecutan de inmediato (por eso algunos errores aparecen recién en la acción)."),
+         ("Elimina la necesidad de particionar los datos.",
+          "Spark siempre trabaja con particiones, con o sin evaluación perezosa."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: tolerancia a fallos",
+     "pregunta": "¿Cómo logra Spark la tolerancia a fallos cuando se pierde una partición por la caída de un executor?",
+     "opciones": [
+         ("Recalcula la partición perdida usando su linaje (lineage) de transformaciones.",
+          "Spark guarda la receta de cada partición y solo vuelve a ejecutar las tareas necesarias."),
+         ("Restaura la partición desde una copia de seguridad diaria.",
+          "Spark no depende de copias de seguridad para recuperarse de fallos de tareas."),
+         ("Cancela la aplicación y pide al usuario volver a ejecutarla.",
+          "Spark reintenta automáticamente las tareas fallidas (por defecto hasta 4 intentos)."),
+         ("Cada partición se replica en todos los nodos del cluster.",
+          "Replicar todo en todos los nodos sería carísimo; Spark usa el linaje en su lugar."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: driver",
+     "pregunta": "¿Cuál es el riesgo de ejecutar <i>df.collect()</i> sobre un DataFrame con miles de millones de filas?",
+     "opciones": [
+         ("Puede agotar la memoria del driver, porque todas las filas se envían a ese único proceso.",
+          "collect() trae todo el resultado al driver como lista de Python: con datos grandes produce OutOfMemoryError."),
+         ("Ninguno: collect() solo devuelve el esquema.",
+          "El esquema se obtiene con df.schema o printSchema(); collect() devuelve todas las filas."),
+         ("Borra el DataFrame de la memoria de los executors.",
+          "collect() no borra nada; solo copia los datos al driver."),
+         ("Convierte el DataFrame en una tabla Delta.",
+          "Para eso se usa df.write.format('delta') o saveAsTable."),
+     ], "correcta": 0, "resumen": "Para inspeccionar usa show(), take(n) o limit(n); para resultados, agrega antes."},
+
+    {"tema": "Troubleshooting y tuning: shuffles",
+     "pregunta": "¿Qué indica un nodo <b>Exchange</b> en el plan físico que muestra <i>explain()</i>?",
+     "opciones": [
+         ("Que hay un shuffle: los datos se redistribuyen entre particiones.",
+          "Exchange aparece en groupBy, joins sin broadcast, orderBy, repartition y distinct."),
+         ("Que se está leyendo un archivo CSV.",
+          "La lectura aparece como FileScan (por ejemplo, FileScan csv)."),
+         ("Que la consulta fue cancelada.",
+          "explain() describe el plan; no informa cancelaciones."),
+         ("Que se ha creado una vista temporal.",
+          "Las vistas temporales no aparecen como nodos Exchange en el plan."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: componentes",
+     "pregunta": "¿En qué lenguaje está escrito principalmente el núcleo de Apache Spark?",
+     "opciones": [
+         ("Scala", "Spark está escrito en Scala y corre en la JVM; PySpark se comunica con ella."),
+         ("Python", "Python es una de las APIs (PySpark), pero el motor no está escrito en Python."),
+         ("C++", "Algunos motores alternativos (como Photon de Databricks) usan C++, pero Apache Spark está en Scala."),
+         ("Go", "Spark no está escrito en Go."),
+     ], "correcta": 0},
+
+    {"tema": "Desarrollo en Databricks",
+     "pregunta": "¿Cuál de las siguientes afirmaciones sobre <i>display(df)</i> es correcta?",
+     "opciones": [
+         ("Es una función de Databricks que muestra un DataFrame como tabla interactiva.",
+          "display() es exclusiva de los notebooks de Databricks (tabla ordenable con gráficos)."),
+         ("Es parte de la API estándar de Apache Spark y funciona en cualquier entorno.",
+          "En Spark estándar se usa df.show(); display() no existe fuera de Databricks."),
+         ("Es una transformación perezosa.",
+          "display() muestra resultados, así que dispara la ejecución como una acción."),
+         ("Es equivalente a df.write.save().",
+          "display() no escribe datos en ningún almacenamiento."),
+     ], "correcta": 0},
+
+    {"tema": "Contexto Databricks: Lakehouse",
+     "pregunta": "¿Qué característica distingue a un <b>Lakehouse</b> de un Data Lake tradicional?",
+     "opciones": [
+         ("Agrega una capa de tablas con transacciones ACID y gobierno sobre los archivos del lago.",
+          "Con formatos como Delta Lake se obtiene confiabilidad de warehouse sobre almacenamiento barato."),
+         ("El Lakehouse no usa almacenamiento en la nube.",
+          "El Lakehouse se construye justamente sobre almacenamiento de objetos en la nube."),
+         ("El Lakehouse solo almacena datos no estructurados.",
+          "Almacena datos estructurados, semiestructurados y no estructurados."),
+         ("El Lakehouse no se puede consultar con SQL.",
+          "SQL es una de sus formas principales de consulta (Spark SQL, Databricks SQL)."),
+     ], "correcta": 0},
+
+    {"tema": "Desarrollo en Databricks: Unity Catalog",
+     "pregunta": "En Databricks con Unity Catalog, ¿cómo se identifica completamente una tabla?",
+     "opciones": [
+         ("catalogo.esquema.tabla", "Unity Catalog usa un espacio de nombres de tres niveles."),
+         ("tabla", "Funciona solo si el catálogo y el esquema actuales ya apuntan al lugar correcto; no es el nombre completo."),
+         ("esquema.tabla", "Era el modelo de dos niveles del antiguo Hive metastore; le falta el catálogo."),
+         ("workspace/carpeta/tabla", "Eso parece una ruta de archivos del workspace, no un nombre de tabla."),
+     ], "correcta": 0},
+
+    {"tema": "Spark Connect",
+     "pregunta": "Un compañero ejecuta su notebook en cómputo <b>serverless</b> de Databricks y obtiene un error al usar <i>spark.sparkContext</i>. ¿Cuál es la explicación más probable?",
+     "opciones": [
+         ("Serverless usa Spark Connect, donde el cliente no tiene acceso directo al SparkContext de la JVM.",
+          "Con Spark Connect el cliente envía planes por gRPC; APIs de bajo nivel como sparkContext y RDDs no están disponibles."),
+         ("Serverless no soporta Python.",
+          "Serverless soporta Python y SQL; de hecho es el cómputo de Free Edition."),
+         ("El SparkContext solo existe en Spark 1.x.",
+          "SparkContext existe en todas las versiones; desde 2.0 se accede a través de SparkSession."),
+         ("Debe reiniciar el cluster para que aparezca el SparkContext.",
+          "Reiniciar no cambia la arquitectura de Spark Connect."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: ventajas y retos",
+     "pregunta": "¿Cuál de las siguientes afirmaciones sobre la elección entre pandas y Spark es <b>más</b> acertada?",
+     "opciones": [
+         ("pandas puede ser más simple y rápido para datos que caben en una máquina; Spark destaca cuando los datos o el cómputo deben distribuirse.",
+          "Spark tiene un costo de coordinación que solo compensa con volúmenes grandes."),
+         ("Spark siempre es más rápido que pandas, sin importar el tamaño de los datos.",
+          "Con pocos MB, el sobrecosto de planificar y distribuir hace que pandas suela ganar. Desconfía de 'siempre'."),
+         ("pandas es distribuido y Spark no.",
+          "Es al revés: pandas corre en una sola máquina."),
+         ("Spark no puede convertir sus resultados a pandas.",
+          "Existe df.toPandas() (con cuidado, porque trae todo al driver)."),
+     ], "correcta": 0},
+
+    {"tema": "Arquitectura: transformaciones vs acciones",
+     "pregunta": "¿Cuál de los siguientes pares <b>transformación / acción</b> está correctamente clasificado?",
+     "opciones": [
+         ("select() es una transformación; take(5) es una acción.",
+          "select devuelve un nuevo DataFrame sin ejecutar nada; take(5) devuelve filas al driver y lanza un job."),
+         ("orderBy() es una acción; show() es una transformación.",
+          "Están invertidos: orderBy es transformación y show es acción."),
+         ("join() es una acción; collect() es una transformación.",
+          "Están invertidos: join es transformación y collect es acción."),
+         ("count() es una transformación; filter() es una acción.",
+          "Están invertidos: count es acción y filter es transformación."),
+     ], "correcta": 0},
+
+    {"tema": "Troubleshooting y tuning: particionamiento",
+     "pregunta": "¿Qué consecuencia tiene usar <b>muy pocas</b> particiones en un cluster grande?",
+     "opciones": [
+         ("Muchos cores quedan ociosos y se desaprovecha el paralelismo; además, cada partición es grande y puede no caber en memoria.",
+          "Si hay menos particiones que cores, sobran cores sin trabajo, y particiones grandes pueden causar spill."),
+         ("Se generan demasiadas tareas pequeñas y aumenta la sobrecarga de planificación.",
+          "Ese es el problema contrario: demasiadas particiones."),
+         ("Spark deja de ser tolerante a fallos.",
+          "La tolerancia a fallos no depende del número de particiones."),
+         ("No es posible ejecutar acciones.",
+          "Las acciones funcionan con cualquier número de particiones (incluso una)."),
+     ], "correcta": 0},
+
+    {"tema": "API DataFrame: agregaciones",
+     "pregunta": "¿Qué describe correctamente el resultado del siguiente código?",
+     "codigo": 'ventas.groupBy("canal").count().show()',
+     "opciones": [
+         ("Imprime una tabla con las columnas canal y count: el número de filas de cada canal.",
+          "groupBy().count() crea las columnas canal y count; show() es la acción que imprime el resultado."),
+         ("Imprime siempre 2 filas, una por cada valor distinto de canal.",
+          "El número de filas depende de cuántos canales distintos haya (en nuestros datos son 3)."),
+         ("Lanza un error porque groupBy requiere una agregación explícita como agg().",
+          "count() es un atajo válido de GroupedData; agg() no es obligatorio."),
+         ("No imprime nada porque no hay acciones.",
+          "show() es una acción."),
+     ], "correcta": 0},
 ]
 
+PREGUNTAS = balancear(PREGUNTAS, semilla=1)
 
-# Las respuestas correctas se redistribuyen entre A, B, C y D de forma determinista,
-# para que no se concentren en una misma letra. Las preguntas con opciones numéricas
-# ordenadas (7 y 12) conservan su orden natural.
-_NO_REORDENAR = {7, 12}
-
-
-def _balancear(preguntas):
-    import random
-    rnd = random.Random(1)
-    objetivos = [i % 4 for i in range(len(preguntas))]
-    rnd.shuffle(objetivos)
-    salida = []
-    for n, (preg, destino) in enumerate(zip(preguntas, objetivos), 1):
-        enunciado, opciones, correcta, *resto = preg
-        if n not in _NO_REORDENAR:
-            buena = opciones[correcta]
-            otras = [o for i, o in enumerate(opciones) if i != correcta]
-            opciones = otras[:destino] + [buena] + otras[destino:]
-            correcta = destino
-        salida.append((enunciado, opciones, correcta, *resto))
-    return salida
-
-
-PREGUNTAS = _balancear(PREGUNTAS)
-
-
-def bloque_pregunta(n, preg):
-    enunciado, opciones, _, _, tema, *codigo = preg
-    partes = [Paragraph(f"Pregunta {n}. {enunciado}", E["pregunta"])]
-    if codigo:
-        from pdf_estilos import codigo as caja_codigo
-        partes.append(caja_codigo(codigo[0]))
-    for letra, op in zip("ABCD", opciones):
-        partes.append(Paragraph(f"<b>{letra}.</b> {op}", E["opcion"]))
-    partes.append(Spacer(1, 6))
-    return KeepTogether(partes)
-
-
-el = []
-el += portada("Bloque 1<br/>Evaluación de conocimientos",
-              "Fundamentos de Big Data y Apache Spark",
-              f"{len(PREGUNTAS)} preguntas de opción múltiple · Tiempo sugerido: {len(PREGUNTAS) * 2} minutos · "
-              "Aprobación sugerida: 80 %")
-el.append(P("Instrucciones", "h1"))
-el += lista([
-    "Responde sin consultar el notebook ni la guía. Simula las condiciones del examen.",
-    "Cada pregunta tiene <b>una sola respuesta correcta</b>.",
-    f"Cronométrate: el examen real da unos 2 minutos por pregunta ({len(PREGUNTAS) * 2} minutos aquí).",
-    "Anota tus respuestas en la hoja de respuestas de la siguiente página y luego compáralas con "
-    "el solucionario del final.",
-    "Lee cada explicación, incluso de las preguntas que acertaste: ahí está el aprendizaje.",
-], numerada=True)
-el.append(caja("nota", "Preguntas originales, escritas siguiendo los objetivos de la guía oficial del "
-                       "examen (agosto 2026) y el estilo de los simuladores públicos. En el examen real "
-                       "las preguntas están en inglés; por eso conservamos los términos técnicos en inglés."))
-el.append(caja("tip", "En el examen, elimina primero las opciones claramente falsas (afirmaciones absolutas, "
-                      "funciones que no existen) y luego decide entre las restantes."))
-el.append(Spacer(1, 0.4 * cm))
-el.append(P("Hoja de respuestas", "h2"))
-filas = []
-for i in range(0, len(PREGUNTAS), 5):
-    filas.append([f"{j + 1}. ____" for j in range(i, min(i + 5, len(PREGUNTAS)))] +
-                 [""] * (5 - min(5, len(PREGUNTAS) - i)))
-el += tabla(["", "", "", "", ""], filas)
-el.append(PageBreak())
-
-el.append(P("Preguntas", "h1"))
-for n, preg in enumerate(PREGUNTAS, 1):
-    el.append(bloque_pregunta(n, preg))
-
-el.append(PageBreak())
-el.append(P("Solucionario explicado", "h1"))
-for n, (enunciado, opciones, correcta, explicacion, tema, *_) in enumerate(PREGUNTAS, 1):
-    letra = "ABCD"[correcta]
-    el.append(KeepTogether([
-        Paragraph(f"Pregunta {n}: <font color='#00b894'><b>{letra}</b></font> "
-                  f"<font size='8.5' color='#666666'>· Tema: {esc(tema)}</font>", E["pregunta"]),
-        Paragraph(f"<i>{opciones[correcta]}</i>", E["opcion"]),
-        Paragraph(explicacion, E["p"]),
-    ]))
-
-el.append(Spacer(1, 0.5 * cm))
-el.append(P("¿Cómo te fue?", "h2"))
-total = len(PREGUNTAS)
-el += tabla(["Aciertos", "Interpretación", "Siguiente paso"], [
-    [f"{round(total * 0.9)} a {total}", "Excelente dominio del bloque.", "Continúa con el Bloque 2."],
-    [f"{round(total * 0.8)} a {round(total * 0.9) - 1}", "Buen nivel (aprobado).", "Repasa las explicaciones de tus errores y continúa."],
-    [f"{round(total * 0.6)} a {round(total * 0.8) - 1}", "Base parcial.", "Vuelve a leer las secciones de la guía relacionadas con tus errores."],
-    [f"0 a {round(total * 0.6) - 1}", "Hace falta repasar.", "Repite el notebook completo y los ejercicios antes de seguir."],
-], anchos=[1, 2, 3])
-
-construir(DESTINO, el, "Bloque 1 - Evaluación", "Bloque 1 · Evaluación de conocimientos")
+if __name__ == "__main__":
+    construir_evaluacion(
+        PREGUNTAS, DESTINO,
+        titulo="Bloque 1", subtitulo="Fundamentos de Big Data y Apache Spark",
+        encabezado="Bloque 1",
+        nota_origen="Preguntas originales, escritas siguiendo los objetivos de la guía oficial del examen "
+                    "(agosto 2026) y el estilo de los simuladores públicos. En el examen real las preguntas "
+                    "están en inglés; por eso conservamos los términos técnicos en inglés. El examen final "
+                    "del curso está en inglés con traducción.")

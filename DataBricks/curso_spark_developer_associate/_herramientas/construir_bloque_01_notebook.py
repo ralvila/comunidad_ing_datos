@@ -1,6 +1,7 @@
 """Construye el notebook de teoría del Bloque 1."""
 from pathlib import Path
 
+from codigo_configuracion import CODIGO_CONFIG, MD_CONFIG
 from nb import Notebook
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -19,6 +20,9 @@ nb.md("""
 **Tiempo estimado:** 3 a 4 horas (lectura + ejemplos + ejercicios)
 
 ---
+
+> 📖 Los números en superíndice, como <sup>[1]</sup>, llevan a la lista **"Para profundizar"** al
+> final de cada sección, con enlaces para ampliar los temas más complejos.
 
 ## 🎯 Objetivos del bloque
 
@@ -60,17 +64,9 @@ Al terminar este notebook podrás:
 # =====================================================================
 nb.md("""
 ## 1. Preparación del entorno
-
-La siguiente celda ejecuta el notebook de configuración del curso. Ese notebook:
-
-* Crea (si no existe) el lugar donde guardaremos los datos del curso.
-* Copia los archivos de ejemplo (`datos/`) del repositorio.
-* Define la variable `RUTA_DATOS`.
-
-> ⚠️ `%run` debe ir **solo** en su celda, sin otro código. Si da error, revisa que hayas clonado
-> el repositorio completo como **Git folder** (ver `00_inicio/README.md`).
 """)
-nb.code("%run ../00_inicio/00_configuracion")
+nb.md(MD_CONFIG)
+nb.code(CODIGO_CONFIG)
 nb.md("""
 En Databricks **ya existe** un objeto llamado `spark`: es la **SparkSession**, la puerta de entrada a
 todas las funcionalidades de Spark (lo estudiaremos a fondo en el Bloque 3). Veamos su versión:
@@ -118,14 +114,14 @@ principalmente ingenieros de datos.
 | **Data Lake** | Archivos (CSV, JSON, Parquet, imágenes) en almacenamiento barato (S3, ADLS, GCS). | Barato, guarda *cualquier* dato. | Sin transacciones ni calidad: se vuelve un "pantano de datos". |
 | **Lakehouse** | Data Lake + capa de tablas transaccionales (Delta Lake, Iceberg). | Lo mejor de ambos mundos. | Requiere un motor potente (como Spark). |
 
-Databricks popularizó el concepto **Lakehouse**, y su formato de tablas **Delta Lake** agrega
-transacciones **ACID** (Atomicidad, Consistencia, Aislamiento, Durabilidad) a los archivos del lago.
+Databricks popularizó el concepto **Lakehouse**<sup>[[1]](#ref1)</sup>, y su formato de tablas **Delta Lake** agrega
+transacciones **ACID**<sup>[[2]](#ref2)</sup> (Atomicidad, Consistencia, Aislamiento, Durabilidad) a los archivos del lago.
 
 ### 2.4 ETL vs ELT
 
 * **ETL** (*Extract, Transform, Load*): se transforma **antes** de cargar en el destino.
 * **ELT** (*Extract, Load, Transform*): se carga el dato crudo y se transforma **dentro** de la
-  plataforma, aprovechando su poder de cómputo. Es el enfoque habitual en un Lakehouse.
+  plataforma, aprovechando su poder de cómputo. Es el enfoque habitual en un Lakehouse.<sup>[[3]](#ref3)</sup>
 
 ### 2.5 Batch vs Streaming
 
@@ -134,7 +130,7 @@ transacciones **ACID** (Atomicidad, Consistencia, Aislamiento, Durabilidad) a lo
 * En Spark, **la misma API de DataFrames** sirve para batch y para streaming (*Structured
   Streaming*, bloque dedicado más adelante).
 
-### 2.6 Arquitectura Medallion (Bronce, Plata, Oro)
+### 2.6 Arquitectura Medallion (Bronce, Plata, Oro)<sup>[[4]](#ref4)</sup>
 
 Un patrón de organización muy usado en Databricks:
 
@@ -146,6 +142,14 @@ Un patrón de organización muy usado en Databricks:
 
 > 📝 **Examen:** no se pregunta la arquitectura Medallion en detalle, pero sí debes saber que
 > Spark procesa tanto batch como streaming con la misma API y que es un motor de **análisis**.
+
+
+#### 📖 Para profundizar
+
+<a id="ref1"></a>**[1]** Armbrust et al. (2021), *Lakehouse* (CIDR): <https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf>  
+<a id="ref2"></a>**[2]** Delta Lake en Databricks: <https://docs.databricks.com/aws/en/delta/>  
+<a id="ref3"></a>**[3]** Glosario de Databricks: ETL: <https://www.databricks.com/glossary/extract-transform-load>  
+<a id="ref4"></a>**[4]** Arquitectura medallion: <https://docs.databricks.com/aws/en/lakehouse/medallion>  
 """)
 
 # =====================================================================
@@ -218,17 +222,17 @@ Ese es exactamente el modelo de Spark: **dividir, procesar en paralelo y combina
 
 ### 4.3 Un poco de historia: de MapReduce a Spark
 
-* **2004:** Google publica el paper de **MapReduce**: un modelo de programación con dos fases,
+* **2004:** Google publica el paper de **MapReduce**<sup>[[5]](#ref5)</sup>: un modelo de programación con dos fases,
   `map` (transformar cada dato) y `reduce` (combinar resultados).
 * **2006:** nace **Apache Hadoop** (HDFS para almacenar + MapReduce para procesar).
 * **Problema:** MapReduce **escribe en disco** los resultados intermedios entre cada paso. Para
   algoritmos iterativos (machine learning) o consultas interactivas es **muy lento**.
 * **2009:** en el AMPLab de la Universidad de Berkeley, Matei Zaharia crea **Spark**, que mantiene
-  los datos intermedios **en memoria** siempre que puede.
+  los datos intermedios **en memoria** siempre que puede<sup>[[6]](#ref6)</sup>.
 * **2013:** Spark se dona a la Apache Software Foundation y sus creadores fundan **Databricks**.
 * **2016:** Spark 2.0 consolida la API de **DataFrames** y **SparkSession**.
 * **2020:** Spark 3.0 incorpora **Adaptive Query Execution (AQE)**.
-* **2025:** Spark 4.0: **Spark Connect** madura, modo ANSI SQL por defecto, tipo `VARIANT`, entre otros.
+* **2025:** Spark 4.0: **Spark Connect** madura, modo ANSI SQL por defecto, tipo `VARIANT`, entre otros<sup>[[7]](#ref7)</sup>.
 
 ### 4.4 ¿Cómo se ve una partición en la práctica?
 
@@ -267,7 +271,15 @@ Cada partición tiene ~250.000 filas. Más adelante (Bloques 2, 14 y 15) veremos
 particiones conviene tener** y el costo de reparticionar (el famoso *shuffle*).
 
 > 📝 **Examen:** una **tarea (task)** procesa **una partición**. El paralelismo máximo está
-> limitado por el número de **cores (slots)** disponibles en los executors.
+> limitado por el número de **cores (slots)** disponibles en los executors.<sup>[[8]](#ref8)</sup>
+
+
+#### 📖 Para profundizar
+
+<a id="ref5"></a>**[5]** Dean y Ghemawat (2004), *MapReduce*: <https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/>  
+<a id="ref6"></a>**[6]** Zaharia et al. (2012), *Resilient Distributed Datasets* (NSDI): <https://www.usenix.org/conference/nsdi12/technical-sessions/presentation/zaharia>  
+<a id="ref7"></a>**[7]** Notas de la versión Spark 4.0.0: <https://spark.apache.org/releases/spark-release-4-0-0.html>  
+<a id="ref8"></a>**[8]** Cluster Mode Overview: <https://spark.apache.org/docs/latest/cluster-overview.html>  
 """)
 
 # =====================================================================
@@ -281,8 +293,8 @@ escala, de forma **distribuida** y principalmente **en memoria**.
 
 ### 5.1 Ventajas (📝 tema del examen: *"advantages of Spark"*)
 
-1. **Velocidad:** procesa en memoria y optimiza los planes de ejecución (optimizador *Catalyst*,
-   motor *Tungsten*, *AQE*). Puede ser hasta 100 veces más rápido que MapReduce en ciertas cargas.
+1. **Velocidad:** procesa en memoria y optimiza los planes de ejecución (optimizador *Catalyst*<sup>[[9]](#ref9)</sup>,
+   motor *Tungsten*<sup>[[10]](#ref10)</sup>, *AQE*<sup>[[11]](#ref11)</sup>). Puede ser hasta 100 veces más rápido que MapReduce en ciertas cargas.
 2. **Motor unificado:** un solo motor para SQL, batch, streaming, machine learning y grafos.
 3. **Facilidad de uso:** APIs de alto nivel (DataFrames, SQL) en **Python, Scala, Java, R y SQL**.
 4. **Escalabilidad horizontal:** desde tu portátil (`local[*]`) hasta miles de nodos.
@@ -296,7 +308,7 @@ escala, de forma **distribuida** y principalmente **en memoria**.
 ### 5.2 Retos o desafíos (📝 tema del examen: *"challenges"*)
 
 1. **Gestión de memoria:** datos que no caben provocan *spill* a disco o errores `OutOfMemory`.
-2. **Shuffle costoso:** mover datos entre nodos (joins, groupBy) es la operación más cara.
+2. **Shuffle costoso:** mover datos entre nodos (joins, groupBy) es la operación más cara<sup>[[12]](#ref12)</sup>.
 3. **Data skew (sesgo):** si una clave tiene muchos más datos que las demás, una tarea tarda
    mucho más y frena todo el job.
 4. **Archivos pequeños (*small files*):** miles de archivos diminutos degradan la lectura.
@@ -318,6 +330,14 @@ escala, de forma **distribuida** y principalmente **en memoria**.
 
 > 💡 **Tip:** si tus datos caben cómodamente en la memoria de un portátil, pandas puede ser más
 > simple y rápido. Spark brilla cuando los datos crecen o el proceso debe escalar.
+
+
+#### 📖 Para profundizar
+
+<a id="ref9"></a>**[9]** Deep Dive into Spark SQL's Catalyst Optimizer: <https://www.databricks.com/blog/2015/04/13/deep-dive-into-spark-sqls-catalyst-optimizer.html>  
+<a id="ref10"></a>**[10]** Project Tungsten: <https://www.databricks.com/blog/2015/04/28/project-tungsten-bringing-spark-closer-to-bare-metal.html>  
+<a id="ref11"></a>**[11]** Adaptive Query Execution: <https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution>  
+<a id="ref12"></a>**[12]** Shuffle operations: <https://spark.apache.org/docs/latest/rdd-programming-guide.html#shuffle-operations>  
 """)
 
 # =====================================================================
@@ -342,11 +362,11 @@ nb.md("""
 |---|---|---|
 | **Spark Core** | Motor base: planificación de tareas, memoria, tolerancia a fallos, RDDs. | Arquitectura (20 %) |
 | **Spark SQL y DataFrames** | Datos estructurados con SQL o API de DataFrames. **Es el corazón del examen.** | SQL (20 %) + API (30 %) |
-| **Structured Streaming** | Procesamiento de flujos con la misma API de DataFrames. | 10 % |
-| **MLlib** | Algoritmos de machine learning distribuidos. | Solo saber qué es |
+| **Structured Streaming**<sup>[[14]](#ref14)</sup> | Procesamiento de flujos con la misma API de DataFrames. | 10 % |
+| **MLlib**<sup>[[17]](#ref17)</sup> | Algoritmos de machine learning distribuidos. | Solo saber qué es |
 | **GraphX** | Procesamiento de grafos (API basada en RDDs, Scala). | Solo saber qué es |
-| **Pandas API on Spark** | Sintaxis de pandas sobre datos distribuidos (`import pyspark.pandas as ps`). | 5 % |
-| **Spark Connect** | Arquitectura cliente-servidor desacoplada (gRPC). | 5 % |
+| **Pandas API on Spark**<sup>[[15]](#ref15)</sup> | Sintaxis de pandas sobre datos distribuidos (`import pyspark.pandas as ps`). | 5 % |
+| **Spark Connect**<sup>[[16]](#ref16)</sup> | Arquitectura cliente-servidor desacoplada (gRPC). | 5 % |
 
 ### 6.1 RDD, DataFrame y Dataset
 
@@ -357,12 +377,21 @@ nb.md("""
 * **Dataset:** versión **fuertemente tipada** del DataFrame. **Solo existe en Scala y Java.**
   En Python solo hay DataFrames (en Scala, `DataFrame = Dataset[Row]`).
 
-> 📝 **Examen:** pregunta trampa frecuente: "¿Puedo usar la API Dataset tipada en PySpark?" → **No.**
+> 📝 **Examen:** pregunta trampa frecuente: "¿Puedo usar la API Dataset tipada en PySpark?" → **No.**<sup>[[13]](#ref13)</sup>
 
 ### 6.2 Lenguajes soportados
 
 Python (**PySpark**), Scala (el lenguaje en que está escrito Spark), Java, SQL y R (SparkR está
 **deprecado desde Spark 4.0**). El examen usa **exclusivamente Python**.
+
+
+#### 📖 Para profundizar
+
+<a id="ref13"></a>**[13]** Spark SQL Guide: Datasets and DataFrames: <https://spark.apache.org/docs/latest/sql-programming-guide.html#datasets-and-dataframes>  
+<a id="ref14"></a>**[14]** Structured Streaming Programming Guide: <https://spark.apache.org/docs/latest/structured-streaming-programming-guide.html>  
+<a id="ref15"></a>**[15]** Pandas API on Spark: <https://spark.apache.org/docs/latest/api/python/user_guide/pandas_on_spark/index.html>  
+<a id="ref16"></a>**[16]** Spark Connect Overview: <https://spark.apache.org/docs/latest/spark-connect-overview.html>  
+<a id="ref17"></a>**[17]** MLlib Guide: <https://spark.apache.org/docs/latest/ml-guide.html>  
 """)
 
 # =====================================================================
@@ -384,7 +413,7 @@ Spark es el motor; Databricks es "el taller completo" alrededor del motor.
 | **Compute** | Clusters clásicos (tú eliges máquinas) o **Serverless** (Databricks las gestiona). |
 | **Databricks Runtime** | Versión de Spark optimizada por Databricks + librerías preinstaladas. |
 | **Delta Lake** | Formato de tablas transaccionales por defecto. |
-| **Unity Catalog** | Gobierno de datos: catálogos, esquemas, tablas, volúmenes y permisos (`catalogo.esquema.tabla`). |
+| **Unity Catalog**<sup>[[18]](#ref18)</sup> | Gobierno de datos: catálogos, esquemas, tablas, volúmenes y permisos (`catalogo.esquema.tabla`). |
 | **Jobs / Lakeflow** | Orquestación y automatización de procesos. |
 | **Git folders (Repos)** | Integración con Git (así trabajaremos con este curso). |
 | **Databricks SQL** | Consultas SQL y dashboards sobre *SQL warehouses*. |
@@ -392,20 +421,27 @@ Spark es el motor; Databricks es "el taller completo" alrededor del motor.
 ### 7.2 ¿Dónde practicar gratis?
 
 * **Databricks Free Edition**: versión gratuita para aprender (reemplazó a la antigua
-  *Community Edition*). Usa cómputo **serverless** y **Unity Catalog**.
+  *Community Edition*). Usa cómputo **serverless** y **Unity Catalog**.<sup>[[19]](#ref19)</sup>
 * **Prueba gratuita** de Databricks en AWS / Azure / GCP (créditos por tiempo limitado).
 * **Local:** `pip install pyspark` + Java 17 o superior (lo veremos en el Bloque 3).
 
 > ⚠️ **Importante sobre serverless / Free Edition:** usa **Spark Connect** por debajo; por eso
 > algunas APIs de bajo nivel **no están disponibles** (por ejemplo `spark.sparkContext`, RDDs).
 > En este curso escribimos código que funciona en ambos mundos y te avisaremos cuando algo
-> solo funcione en clusters clásicos.
+> solo funcione en clusters clásicos.<sup>[[20]](#ref20)</sup>
 
 ### 7.3 `display()` vs `show()`
 
 * `df.show()` → API estándar de Spark: imprime texto plano. Funciona en cualquier lugar.
 * `display(df)` → función **exclusiva de Databricks**: tabla interactiva, ordenable, con gráficos.
 * En el examen verás `show()`, `collect()`, `take()`, etc.; `display()` no es parte de Spark.
+
+
+#### 📖 Para profundizar
+
+<a id="ref18"></a>**[18]** Unity Catalog: <https://docs.databricks.com/aws/en/data-governance/unity-catalog/>  
+<a id="ref19"></a>**[19]** Limitaciones de Free Edition: <https://docs.databricks.com/aws/en/getting-started/free-edition-limitations>  
+<a id="ref20"></a>**[20]** Limitaciones del cómputo serverless: <https://docs.databricks.com/aws/en/compute/serverless/limitations>  
 """)
 
 # =====================================================================
@@ -464,7 +500,7 @@ ventas_por_canal.show()                     # ACCIÓN → ahora sí se ejecuta
 print(f"Tiempo de ejecución real: {time.time() - inicio:.2f} s")
 """)
 nb.md("""
-> 📝 **Examen:** debes distinguir **transformaciones** de **acciones** sin dudar. Si una pregunta
+> 📝 **Examen:** debes distinguir **transformaciones** de **acciones** sin dudar<sup>[[21]](#ref21)</sup>. Si una pregunta
 > muestra código sin ninguna acción, **no se ejecuta ningún job**.
 >
 > **Acciones comunes:** `show()`, `count()`, `collect()`, `take(n)`, `first()`, `head()`,
@@ -474,7 +510,7 @@ nb.md("""
 
 ### 8.2 La misma consulta en SQL
 
-Spark SQL y la API de DataFrames producen **el mismo plan** y el mismo rendimiento. Registramos el
+Spark SQL y la API de DataFrames producen **el mismo plan** y el mismo rendimiento<sup>[[22]](#ref22)</sup>. Registramos el
 DataFrame como una vista temporal y lo consultamos con SQL:
 """)
 nb.code("""
@@ -487,6 +523,13 @@ resultado_sql = spark.sql(\"\"\"
     GROUP BY canal
 \"\"\")
 resultado_sql.show()
+""")
+nb.md("""
+
+#### 📖 Para profundizar
+
+<a id="ref21"></a>**[21]** RDD Programming Guide: RDD Operations: <https://spark.apache.org/docs/latest/rdd-programming-guide.html#rdd-operations>  
+<a id="ref22"></a>**[22]** Armbrust et al. (2015), *Spark SQL* (SIGMOD): <https://people.csail.mit.edu/matei/papers/2015/sigmod_spark_sql.pdf>  
 """)
 
 # =====================================================================

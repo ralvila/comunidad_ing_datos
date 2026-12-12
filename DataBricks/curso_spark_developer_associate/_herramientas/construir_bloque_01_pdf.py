@@ -6,7 +6,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import CondPageBreak, PageBreak, Spacer
 
 from figuras_bloque_01 import generar_todas
-from pdf_estilos import P, caja, codigo, construir, figura, lista, portada, tabla
+from pdf_estilos import P, caja, codigo, construir, figura, lista, nota_link as L, portada, tabla
 
 RAIZ = Path(__file__).resolve().parents[1]
 DESTINO = RAIZ / "bloque_01_fundamentos_big_data_spark" / "B01_guia_teorica.pdf"
@@ -15,7 +15,7 @@ fig = generar_todas(Path(tempfile.mkdtemp()))
 el = []
 el += portada("Bloque 1<br/>Fundamentos de Big Data y Apache Spark",
               "Guía teórica para principiantes",
-              "Versión 1.0 · Diciembre 2026 · Basada en la guía oficial del examen (agosto 2026)")
+              "Versión 1.1 · Diciembre 2026 · Basada en la guía oficial del examen (agosto 2026)")
 
 # ---------------------------------------------------------------- Cómo usar
 el.append(P("Cómo usar esta guía", "h1"))
@@ -30,7 +30,7 @@ el += lista([
     "2 minutos por pregunta.",
     "<b>Profundiza</b> con la bibliografía de la última sección.",
 ], numerada=True)
-el.append(caja("nota", "Las cajas <b>EXAMEN</b> resumen lo que más se pregunta en la certificación. "
+el.append(caja("nota", "Los <b>números azules en superíndice</b> remiten a las <b>notas al pie</b> de cada página, con enlaces para profundizar en los temas más complejos. Las cajas <b>EXAMEN</b> resumen lo que más se pregunta en la certificación. "
                        "Las cajas <b>TIP</b> son consejos prácticos y las de <b>CUIDADO</b> señalan "
                        "errores frecuentes."))
 
@@ -74,9 +74,9 @@ el.append(P("<b>OLTP</b> (procesamiento transaccional) atiende muchas operacione
             "no reemplaza a la base de datos de una aplicación."))
 el.append(P("1.3 Warehouse, Lake y Lakehouse", "h2"))
 el.append(figura(fig["arquitecturas"], "Figura 2. Evolución de las arquitecturas analíticas.", 16))
-el.append(P("El <b>Lakehouse</b> combina el bajo costo y la flexibilidad del Data Lake con la "
+el.append(P("El <b>Lakehouse</b>" + L("Armbrust et al. (2021), Lakehouse: A New Generation of Open Platforms (CIDR)", "https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf") + " combina el bajo costo y la flexibilidad del Data Lake con la "
             "confiabilidad del Data Warehouse. La pieza clave es un formato de tabla abierto con "
-            "transacciones <b>ACID</b>: en Databricks es <b>Delta Lake</b> (también existe Apache "
+            "transacciones <b>ACID</b>: en Databricks es <b>Delta Lake</b>" + L("Documentación de Delta Lake en Databricks", "https://docs.databricks.com/aws/en/delta/") + " (también existe Apache "
             "Iceberg). ACID significa: <b>A</b>tomicidad (todo o nada), <b>C</b>onsistencia (los "
             "datos respetan las reglas), a<b>I</b>slamiento (las operaciones concurrentes no se "
             "estorban) y <b>D</b>urabilidad (lo confirmado no se pierde)."))
@@ -85,14 +85,14 @@ el += lista([
     "<b>ETL</b> (Extract, Transform, Load): se transforma en un servidor intermedio y luego se carga. "
     "Enfoque tradicional.",
     "<b>ELT</b> (Extract, Load, Transform): se carga el dato crudo en la plataforma y se transforma "
-    "allí aprovechando el cómputo distribuido. Enfoque típico del Lakehouse con Spark.",
+    "allí aprovechando el cómputo distribuido. Enfoque típico del Lakehouse con Spark." + L("Glosario de Databricks: ETL", "https://www.databricks.com/glossary/extract-transform-load"),
 ])
 el.append(P("1.5 Batch vs Streaming", "h2"))
 el.append(P("El procesamiento <b>batch</b> trabaja con bloques de datos acumulados (por ejemplo, cada "
             "noche). El <b>streaming</b> procesa los datos a medida que llegan. En Spark, ambos se "
             "escriben con la <b>misma API de DataFrames</b>; Structured Streaming trata un flujo como "
-            "una tabla que crece sin fin."))
-el.append(P("1.6 Arquitectura Medallion", "h2"))
+            "una tabla que crece sin fin." + L("Structured Streaming Programming Guide", "https://spark.apache.org/docs/latest/structured-streaming-programming-guide.html")))
+el.append(P("1.6 Arquitectura Medallion" + L("Databricks: arquitectura medallion", "https://docs.databricks.com/aws/en/lakehouse/medallion"), "h2"))
 el += tabla(["Capa", "Contenido", "Ejemplo"], [
     ["Bronce", "Datos crudos tal como llegan de la fuente.", "JSON de ventas sin modificar"],
     ["Plata", "Datos limpios, validados, sin duplicados y con tipos correctos.", "Tabla de ventas depurada"],
@@ -107,7 +107,7 @@ el.append(CondPageBreak(9 * cm))
 el.append(P("2. ¿Qué es Big Data?", "h1"))
 el.append(P("<b>Big Data</b> describe conjuntos de datos tan grandes, rápidos o variados que no se "
             "pueden almacenar ni procesar de forma eficiente en una sola máquina con herramientas "
-            "tradicionales. Se resume con las <b>5 V</b>:"))
+            "tradicionales. Se resume con las <b>5 V</b>" + L("Glosario de Databricks: Big Data", "https://www.databricks.com/glossary/big-data-analytics") + ":"))
 el += tabla(["V", "Pregunta que responde", "Ejemplo"], [
     ["Volumen", "¿Cuántos datos hay?", "Petabytes de registros de navegación"],
     ["Velocidad", "¿A qué ritmo llegan?", "Miles de pagos con tarjeta por segundo"],
@@ -137,7 +137,7 @@ el.append(P("3. Computación distribuida", "h1"))
 el.append(P("La <b>computación distribuida</b> reparte un trabajo entre varias máquinas conectadas "
             "en red que colaboran como si fueran una sola. Spark sigue siempre el mismo patrón: "
             "<b>dividir</b> los datos en particiones, <b>procesar</b> cada partición en paralelo y "
-            "<b>combinar</b> los resultados."))
+            "<b>combinar</b> los resultados" + L("Apache Spark: Cluster Mode Overview", "https://spark.apache.org/docs/latest/cluster-overview.html") + "."))
 el.append(figura(fig["particiones"], "Figura 4. Una tarea procesa una partición; el driver coordina y "
                  "recibe los resultados.", 16))
 el += tabla(["Término (inglés)", "Significado"], [
@@ -148,7 +148,7 @@ el += tabla(["Término (inglés)", "Significado"], [
     ["Partition (partición)", "Fragmento de los datos. Es la unidad de paralelismo."],
     ["Task (tarea)", "Unidad mínima de trabajo: procesa <b>una</b> partición en <b>un</b> core (slot)."],
     ["Core / slot", "Hilo de ejecución disponible en un executor. Cuántos hay = cuántas tareas a la vez."],
-    ["Shuffle", "Redistribución de datos entre particiones y nodos a través de la red. Es costosa."],
+    ["Shuffle", "Redistribución de datos entre particiones y nodos a través de la red. Es costosa." + L("RDD Programming Guide: Shuffle operations", "https://spark.apache.org/docs/latest/rdd-programming-guide.html#shuffle-operations")],
     ["Lineage (linaje)", "Registro de las transformaciones que generan un dato; permite recalcularlo."],
     ["Fault tolerance", "Capacidad de recuperarse de fallos recalculando solo lo perdido."],
 ], anchos=[1.3, 3.7])
@@ -157,25 +157,25 @@ el.append(P("Un DataFrame tiene <b>200 particiones</b> y el cluster tiene <b>2 e
             "cada uno</b> (8 slots). Spark ejecuta 8 tareas a la vez, por lo que necesita "
             "200 / 8 = <b>25 rondas</b> (<i>waves</i>). Si hubiera solo 4 particiones, 4 cores quedarían "
             "ociosos: <b>muy pocas particiones desperdician el cluster; demasiadas generan sobrecarga</b> "
-            "de planificación. Lo estudiaremos a fondo en los Bloques 14 y 15."))
+            "de planificación. Lo estudiaremos a fondo en los Bloques 14 y 15." + L("Apache Spark: Tuning Spark, nivel de paralelismo", "https://spark.apache.org/docs/latest/tuning.html#level-of-parallelism")))
 el.append(P("3.2 De MapReduce a Spark", "h2"))
 el.append(figura(fig["linea_tiempo"], "Figura 5. Línea de tiempo del procesamiento distribuido.", 16))
-el.append(P("<b>MapReduce</b> (Google, 2004; Hadoop, 2006) divide el cálculo en una fase <i>map</i> "
+el.append(P("<b>MapReduce</b>" + L("Dean y Ghemawat (2004), MapReduce: Simplified Data Processing on Large Clusters", "https://research.google/pubs/mapreduce-simplified-data-processing-on-large-clusters/") + " (Google, 2004; Hadoop, 2006) divide el cálculo en una fase <i>map</i> "
             "y una fase <i>reduce</i>, y <b>escribe en disco</b> los resultados intermedios. Esto lo hace "
             "robusto pero lento para algoritmos iterativos y consultas interactivas. <b>Spark</b> "
-            "(Berkeley, 2009) introdujo los RDDs, que mantienen los datos intermedios <b>en memoria</b> "
+            "(Berkeley, 2009) introdujo los RDDs" + L("Zaharia et al. (2012), Resilient Distributed Datasets (NSDI)", "https://www.usenix.org/conference/nsdi12/technical-sessions/presentation/zaharia") + ", que mantienen los datos intermedios <b>en memoria</b> "
             "y recuerdan su linaje para tolerar fallos sin replicar todo en disco."))
 el.append(CondPageBreak(9 * cm))
 
 # ---------------------------------------------------------------- Capítulo 4
 el.append(P("4. ¿Por qué Apache Spark?", "h1"))
 el.append(P("<b>Apache Spark</b> es un motor unificado de análisis, de código abierto, para procesar "
-            "datos a gran escala de forma distribuida. La guía oficial del examen pide conocer "
+            "datos a gran escala de forma distribuida" + L("Apache Spark: página oficial", "https://spark.apache.org/") + ". La guía oficial del examen pide conocer "
             "<b>sus ventajas y sus retos</b>."))
 el.append(P("4.1 Ventajas", "h2"))
 el += tabla(["Ventaja", "Explicación"], [
-    ["Velocidad", "Procesamiento en memoria, optimizador <b>Catalyst</b>, motor de ejecución "
-                  "<b>Tungsten</b> y <b>Adaptive Query Execution</b>."],
+    ["Velocidad", "Procesamiento en memoria, optimizador <b>Catalyst</b>" + L("Databricks Blog: Deep Dive into Spark SQL's Catalyst Optimizer", "https://www.databricks.com/blog/2015/04/13/deep-dive-into-spark-sqls-catalyst-optimizer.html") + ", motor de ejecución "
+                  "<b>Tungsten</b>" + L("Databricks Blog: Project Tungsten", "https://www.databricks.com/blog/2015/04/28/project-tungsten-bringing-spark-closer-to-bare-metal.html") + " y <b>Adaptive Query Execution</b>" + L("Apache Spark: Performance Tuning, Adaptive Query Execution", "https://spark.apache.org/docs/latest/sql-performance-tuning.html#adaptive-query-execution") + "."],
     ["Motor unificado", "SQL, batch, streaming, machine learning y grafos con un mismo motor y API."],
     ["Facilidad de uso", "APIs de alto nivel (DataFrames y SQL) en Python, Scala, Java, R y SQL."],
     ["Escalabilidad", "De un portátil (<i>local[*]</i>) a miles de nodos, sin cambiar el código."],
@@ -188,7 +188,7 @@ el.append(P("4.2 Retos", "h2"))
 el += tabla(["Reto", "Explicación", "Dónde se estudia"], [
     ["Memoria", "Datos que no caben generan <i>spill</i> a disco u OutOfMemoryError.", "Bloques 13 y 16"],
     ["Shuffle", "Mover datos por la red (joins, agregaciones) es lo más costoso.", "Bloques 2 y 15"],
-    ["Data skew", "Claves con muchos más datos producen tareas lentas que frenan el job.", "Bloque 15"],
+    ["Data skew", "Claves con muchos más datos producen tareas lentas que frenan el job." + L("AQE: optimización de skew joins", "https://spark.apache.org/docs/latest/sql-performance-tuning.html#optimizing-skew-join"), "Bloque 15"],
     ["Small files", "Miles de archivos pequeños hacen lenta la lectura y el listado.", "Bloque 15"],
     ["Tuning", "Particiones, memoria y tamaño del cluster requieren criterio.", "Bloques 14 y 15"],
     ["Depuración", "Los errores ocurren en máquinas remotas; hay que leer la Spark UI y los logs.", "Bloque 16"],
@@ -216,10 +216,10 @@ el += tabla(["Módulo", "Descripción", "Importancia en el examen"], [
     ["Spark SQL y DataFrames", "Datos estructurados con SQL o con la API de DataFrames. Optimizado por Catalyst.",
      "SQL (20 %) y API (30 %)"],
     ["Structured Streaming", "Procesamiento de flujos con la API de DataFrames, en micro-lotes.", "10 %"],
-    ["MLlib", "Machine learning distribuido (clasificación, regresión, clustering...).", "Conceptual"],
+    ["MLlib", "Machine learning distribuido (clasificación, regresión, clustering...)." + L("MLlib: Machine Learning Library Guide", "https://spark.apache.org/docs/latest/ml-guide.html"), "Conceptual"],
     ["GraphX", "Grafos; API basada en RDD, principalmente Scala.", "Conceptual"],
-    ["Pandas API on Spark", "Sintaxis de pandas sobre datos distribuidos: <i>import pyspark.pandas as ps</i>.", "5 %"],
-    ["Spark Connect", "Arquitectura cliente-servidor desacoplada; el cliente envía planes por gRPC.", "5 %"],
+    ["Pandas API on Spark", "Sintaxis de pandas sobre datos distribuidos: <i>import pyspark.pandas as ps</i>." + L("Guía de usuario de Pandas API on Spark", "https://spark.apache.org/docs/latest/api/python/user_guide/pandas_on_spark/index.html"), "5 %"],
+    ["Spark Connect", "Arquitectura cliente-servidor desacoplada; el cliente envía planes por gRPC." + L("Spark Connect Overview", "https://spark.apache.org/docs/latest/spark-connect-overview.html"), "5 %"],
 ], anchos=[1.4, 3, 1.3])
 el.append(P("5.1 RDD, DataFrame y Dataset", "h2"))
 el += tabla(["API", "Qué es", "Lenguajes", "¿Optimizada por Catalyst?"], [
@@ -227,11 +227,11 @@ el += tabla(["API", "Qué es", "Lenguajes", "¿Optimizada por Catalyst?"], [
     ["DataFrame", "Datos en filas con columnas con nombre y tipo (como una tabla).", "Python, Scala, Java, R, SQL", "Sí"],
     ["Dataset", "DataFrame fuertemente tipado (objetos de una clase).", "<b>Solo Scala y Java</b>", "Sí"],
 ], anchos=[0.9, 2.4, 1.6, 1.1])
-el.append(caja("examen", "En PySpark <b>no existe la API Dataset tipada</b>; solo DataFrames. En Scala, "
+el.append(caja("examen", "En PySpark <b>no existe la API Dataset tipada</b>" + L("Spark SQL Guide: Datasets and DataFrames", "https://spark.apache.org/docs/latest/sql-programming-guide.html#datasets-and-dataframes") + "; solo DataFrames. En Scala, "
                          "<i>DataFrame</i> es un alias de <i>Dataset[Row]</i>."))
 el.append(P("5.2 Lenguajes", "h2"))
 el.append(P("Spark está escrito en <b>Scala</b> y corre sobre la JVM. Se puede usar desde Python "
-            "(<b>PySpark</b>), Scala, Java, SQL y R (SparkR está deprecado desde Spark 4.0). "
+            "(<b>PySpark</b>), Scala, Java, SQL y R (SparkR está deprecado desde Spark 4.0" + L("Notas de la versión Spark 4.0.0", "https://spark.apache.org/releases/spark-release-4-0-0.html") + "). "
             "Con la API de DataFrames, Python y Scala tienen prácticamente el mismo rendimiento, "
             "porque ambos generan el mismo plan que se ejecuta en la JVM. La excepción son las UDF "
             "de Python, que estudiaremos en el Bloque 12."))
@@ -239,7 +239,7 @@ el.append(CondPageBreak(9 * cm))
 
 # ---------------------------------------------------------------- Capítulo 6
 el.append(P("6. Introducción a Databricks", "h1"))
-el.append(P("<b>Databricks</b> es una plataforma de datos e inteligencia artificial en la nube, "
+el.append(P("<b>Databricks</b>" + L("Documentación de Databricks: introducción", "https://docs.databricks.com/aws/en/introduction/") + " es una plataforma de datos e inteligencia artificial en la nube, "
             "fundada en 2013 por los creadores de Apache Spark. Funciona sobre AWS, Microsoft Azure "
             "(Azure Databricks) y Google Cloud. Si Spark es el motor, Databricks es el vehículo "
             "completo: interfaz web, gestión de clusters, seguridad, gobierno de datos, orquestación "
@@ -251,7 +251,7 @@ el += tabla(["Componente", "Descripción"], [
     ["Databricks Runtime", "Spark optimizado por Databricks junto con librerías preinstaladas."],
     ["Delta Lake", "Formato de tabla por defecto: ACID, historial de versiones (time travel), MERGE."],
     ["Unity Catalog", "Gobierno de datos con nombres de tres niveles: <i>catalogo.esquema.tabla</i>; "
-                      "también gestiona volúmenes de archivos y permisos."],
+                      "también gestiona volúmenes de archivos y permisos." + L("Documentación de Unity Catalog", "https://docs.databricks.com/aws/en/data-governance/unity-catalog/")],
     ["Lakeflow Jobs", "Programación y orquestación de procesos."],
     ["Git folders", "Integración con repositorios Git (GitHub, Azure DevOps, GitLab...)."],
     ["Databricks SQL", "SQL warehouses, consultas y dashboards."],
@@ -259,12 +259,12 @@ el += tabla(["Componente", "Descripción"], [
 el.append(P("6.1 Opciones para practicar", "h2"))
 el += lista([
     "<b>Databricks Free Edition</b>: gratuita, pensada para aprender. Reemplazó a la antigua "
-    "Community Edition. Usa cómputo <b>serverless</b> y <b>Unity Catalog</b>.",
+    "Community Edition. Usa cómputo <b>serverless</b> y <b>Unity Catalog</b>." + L("Limitaciones de Databricks Free Edition", "https://docs.databricks.com/aws/en/getting-started/free-edition-limitations"),
     "<b>Prueba gratuita</b> en AWS, Azure o Google Cloud, con créditos por tiempo limitado.",
     "<b>Spark local</b>: <i>pip install pyspark</i> y Java 17 o superior. Es útil para practicar sin internet.",
 ])
 el.append(caja("alerta", "El cómputo <b>serverless</b> usa <b>Spark Connect</b>. Por eso algunas APIs "
-                         "de bajo nivel, como <i>spark.sparkContext</i> o los RDDs, no están disponibles. "
+                         "de bajo nivel, como <i>spark.sparkContext</i> o los RDDs, no están disponibles" + L("Limitaciones del cómputo serverless", "https://docs.databricks.com/aws/en/compute/serverless/limitations") + ". "
                          "El examen sí puede preguntar por ellas, así que el curso las explica e indica "
                          "cuándo necesitas un cluster clásico o Spark local para probarlas."))
 el.append(P("6.2 display() frente a show()", "h2"))
@@ -303,7 +303,7 @@ el += tabla(["Transformaciones (perezosas, devuelven un DataFrame)", "Acciones (
 ], anchos=[1, 1])
 el.append(caja("examen", "Si un fragmento de código solo contiene transformaciones, <b>Spark no ejecuta "
                          "nada</b>. Las transformaciones construyen un plan; la primera acción lo "
-                         "optimiza y lo ejecuta. Esto se llama <b>lazy evaluation</b>."))
+                         "optimiza y lo ejecuta. Esto se llama <b>lazy evaluation</b>." + L("RDD Programming Guide: RDD Operations", "https://spark.apache.org/docs/latest/rdd-programming-guide.html#rdd-operations")))
 el.append(P("7.2 Leer el plan con explain()", "h2"))
 el.append(P("<i>df.explain()</i> imprime el <b>plan físico</b>. Se lee de abajo hacia arriba. Un nodo "
             "<b>Exchange</b> indica un shuffle; <b>BroadcastExchange</b> indica que una tabla pequeña "
@@ -320,7 +320,7 @@ AdaptiveSparkPlan isFinalPlan=false
 '''))
 el.append(P("Observa dos optimizaciones automáticas: Spark solo lee las 3 columnas necesarias "
             "(<b>column pruning</b>) y envía el filtro al lector de archivos (<b>predicate pushdown</b>, "
-            "en <i>PushedFilters</i>). Además, la agregación se hace en dos pasos: una suma parcial en "
+            "en <i>PushedFilters</i>)" + L("Armbrust et al. (2015), Spark SQL: Relational Data Processing in Spark (SIGMOD)", "https://people.csail.mit.edu/matei/papers/2015/sigmod_spark_sql.pdf") + ". Además, la agregación se hace en dos pasos: una suma parcial en "
             "cada partición y la suma final después del shuffle."))
 el.append(CondPageBreak(9 * cm))
 

@@ -4,6 +4,8 @@ Utilidades comunes para generar los PDF del curso con ReportLab.
 Cada bloque describe su contenido como una lista de elementos (títulos, párrafos,
 cajas de tips, tablas, código, figuras) y este módulo se encarga del estilo.
 """
+import re
+from collections import defaultdict
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -12,8 +14,8 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
-from reportlab.platypus import (Image, KeepTogether, PageBreak, Paragraph, Preformatted,
-                                SimpleDocTemplate, Spacer, Table, TableStyle)
+from reportlab.platypus import (BaseDocTemplate, Frame, Image, KeepTogether, PageBreak,
+                                PageTemplate, Paragraph, Preformatted, Spacer, Table, TableStyle)
 
 # Paleta (validada para visualización de datos; ver skill dataviz)
 AZUL = colors.HexColor("#257de0")
@@ -74,6 +76,19 @@ E = {
     "code": ParagraphStyle("code", fontName=MONO, fontSize=8.6, leading=11, textColor=TEXTO),
     "pie": ParagraphStyle("pie", parent=_base["Normal"], fontName=FUENTE, fontSize=8.5, leading=11,
                           textColor=TEXTO_2, alignment=TA_CENTER),
+    "traduccion": ParagraphStyle("traduccion", parent=_base["BodyText"], fontName=FUENTE,
+                                 fontSize=9.5, leading=12.5, textColor=TEXTO_2, spaceAfter=3),
+    "opcion_trad": ParagraphStyle("opcion_trad", parent=_base["BodyText"], fontName=FUENTE,
+                                  fontSize=9, leading=11.5, textColor=TEXTO_2, leftIndent=30,
+                                  spaceAfter=2),
+    "explicacion": ParagraphStyle("explicacion", parent=_base["BodyText"], fontName=FUENTE,
+                                  fontSize=9, leading=12, textColor=TEXTO, leftIndent=30,
+                                  spaceAfter=4),
+    "resumen": ParagraphStyle("resumen", parent=_base["BodyText"], fontName=FUENTE, fontSize=9.5,
+                              leading=13, textColor=TEXTO, leftIndent=16, backColor=FONDO_SUAVE,
+                              borderPadding=(5, 6, 5, 6), spaceBefore=6, spaceAfter=6),
+    "nota_pie": ParagraphStyle("nota_pie", parent=_base["Normal"], fontName=FUENTE, fontSize=7.2,
+                               leading=8.8, textColor=TEXTO_2),
     "caja": ParagraphStyle("caja", parent=_base["BodyText"], fontName=FUENTE, fontSize=10,
                            leading=14, textColor=TEXTO),
     "pregunta": ParagraphStyle("pregunta", parent=_base["BodyText"], fontName=FUENTE_B,
@@ -97,15 +112,79 @@ _SIN_EMOJI = {"examen": "EXAMEN", "tip": "TIP", "alerta": "CUIDADO", "nota": "NO
               "bien": "BUENA PRÁCTICA", "mal": "MALA PRÁCTICA"}
 
 
+# ─────────────────────────────── Notas al pie ───────────────────────────────
+# Dentro de cualquier texto se puede escribir {{nota: texto de la nota}}. Se reemplaza por un
+# número en superíndice y la nota se imprime al pie de la página donde aparece el párrafo.
+_PATRON_NOTA = re.compile(r"\{\{nota:(.+?)\}\}", re.S)
+_NOTAS = {}
+_NOTAS_POR_PAGINA = defaultdict(list)
+_NOTAS_IMPRESAS = set()
+_CONTADOR = [0]
+ALTO_ZONA_NOTAS = 3.3 * cm   # espacio reservado al pie de cada página
+
+
+def _procesar_notas(texto):
+    numeros = []
+
+    def reemplazo(m):
+        _CONTADOR[0] += 1
+        n = _CONTADOR[0]
+        _NOTAS[n] = m.group(1).strip()
+        numeros.append(n)
+        return f'<super><font color="#257de0" size="7">{n}</font></super>'
+
+    return _PATRON_NOTA.sub(reemplazo, texto), numeros
+
+
+class ParrafoConNotas(Paragraph):
+    """Párrafo que registra sus notas al pie en la página donde se dibuja."""
+
+    def __init__(self, texto, estilo, **kw):
+        texto, self._notas = _procesar_notas(texto)
+        super().__init__(texto, estilo, **kw)
+
+    def split(self, ancho, alto):
+        partes = super().split(ancho, alto)
+        for parte in partes:
+            parte.__class__ = ParrafoConNotas
+            parte._notas = self._notas
+        return partes
+
+    def draw(self):
+        pagina = self.canv.getPageNumber()
+        for n in self._notas:
+            if n not in _NOTAS_IMPRESAS:
+                _NOTAS_IMPRESAS.add(n)
+                _NOTAS_POR_PAGINA[pagina].append(n)
+        super().draw()
+
+
+def _dibujar_notas(canvas, doc):
+    numeros = _NOTAS_POR_PAGINA.get(canvas.getPageNumber(), [])
+    if not numeros:
+        return
+    y = 1.75 * cm
+    parrafos = [Paragraph(f'<font color="#257de0"><b>{n}</b></font> {_NOTAS[n]}', E["nota_pie"])
+                for n in numeros]
+    alturas = [p.wrap(ANCHO_UTIL, ALTO)[1] for p in parrafos]
+    for p, h in zip(reversed(parrafos), reversed(alturas)):
+        p.drawOn(canvas, MARGEN, y)
+        y += h + 1.5
+    canvas.saveState()
+    canvas.setStrokeColor(BORDE)
+    canvas.line(MARGEN, y + 2, MARGEN + 5 * cm, y + 2)
+    canvas.restoreState()
+
+
 def P(texto, estilo="p"):
-    return Paragraph(texto, E[estilo])
+    return ParrafoConNotas(texto, E[estilo])
 
 
 def lista(items, numerada=False):
     out = []
     for i, it in enumerate(items, 1):
         bullet = f"{i}." if numerada else "•"
-        out.append(Paragraph(it, E["li"], bulletText=bullet))
+        out.append(ParrafoConNotas(it, E["li"], bulletText=bullet))
     out.append(Spacer(1, 4))
     return out
 
@@ -114,8 +193,8 @@ def caja(tipo, texto):
     _, color = CAJAS[tipo]
     etiqueta = _SIN_EMOJI[tipo]
     hex_color = "#" + color.hexval()[2:]
-    contenido = Paragraph(f'<font color="{hex_color}"><b>{etiqueta}</b></font><br/>{texto}',
-                          E["caja"])
+    contenido = ParrafoConNotas(f'<font color="{hex_color}"><b>{etiqueta}</b></font><br/>{texto}',
+                                E["caja"])
     t = Table([[contenido]], colWidths=[ANCHO_UTIL])
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), FONDO_SUAVE),
@@ -128,7 +207,7 @@ def caja(tipo, texto):
 
 def tabla(encabezados, filas, anchos=None):
     datos = [[Paragraph(h, E["celda_h"]) for h in encabezados]]
-    datos += [[Paragraph(str(c), E["celda"]) for c in fila] for fila in filas]
+    datos += [[ParrafoConNotas(str(c), E["celda"]) for c in fila] for fila in filas]
     if anchos:
         total = sum(anchos)
         anchos = [ANCHO_UTIL * a / total for a in anchos]
@@ -196,12 +275,27 @@ def construir(ruta_pdf, elementos, titulo_doc, encabezado):
         canvas.setFont(FUENTE, 8.5)
         canvas.setFillColor(TEXTO_2)
         canvas.drawString(MARGEN, ALTO - 1.2 * cm, encabezado)
-        canvas.drawRightString(ANCHO - MARGEN, 1.2 * cm, f"Página {doc.page}")
-        canvas.drawString(MARGEN, 1.2 * cm, "Comunidad de Ingeniería de Datos")
+        canvas.drawRightString(ANCHO - MARGEN, 1.0 * cm, f"Página {doc.page}")
+        canvas.drawString(MARGEN, 1.0 * cm, "Comunidad de Ingeniería de Datos")
         canvas.restoreState()
 
-    doc = SimpleDocTemplate(str(ruta_pdf), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
-                            topMargin=2 * cm, bottomMargin=2 * cm, title=titulo_doc,
-                            author="Comunidad de Ingeniería de Datos")
-    doc.build(elementos, onFirstPage=decorar, onLaterPages=decorar)
+    hay_notas = bool(_NOTAS)
+    margen_inferior = 1.6 * cm + (ALTO_ZONA_NOTAS if hay_notas else 0.4 * cm)
+    doc = BaseDocTemplate(str(ruta_pdf), pagesize=A4, leftMargin=MARGEN, rightMargin=MARGEN,
+                          topMargin=2 * cm, bottomMargin=margen_inferior, title=titulo_doc,
+                          author="Comunidad de Ingeniería de Datos")
+    marco = Frame(MARGEN, margen_inferior, ANCHO_UTIL, ALTO - 2 * cm - margen_inferior, id="cuerpo")
+    doc.addPageTemplates([PageTemplate(id="pagina", frames=[marco], onPage=decorar,
+                                       onPageEnd=_dibujar_notas)])
+    doc.build(elementos)
+    # Se limpian las notas para el siguiente documento
+    huerfanas = set(_NOTAS) - _NOTAS_IMPRESAS
+    if huerfanas:
+        print(f"⚠️ Notas sin imprimir: {sorted(huerfanas)}")
+    _NOTAS.clear(); _NOTAS_POR_PAGINA.clear(); _NOTAS_IMPRESAS.clear(); _CONTADOR[0] = 0
     print(f"PDF escrito: {ruta_pdf}")
+
+
+def nota_link(titulo, url):
+    """Atajo para escribir una nota con enlace: {{nota: Título. <link>url</link>}}."""
+    return f"{{{{nota:{titulo}. <link href='{url}' color='#257de0'>{url}</link>}}}}"

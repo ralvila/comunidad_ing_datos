@@ -5,9 +5,11 @@ contexto en el que se usan Apache Spark y Databricks.
 
 | Orden | Archivo | Tiempo |
 |---|---|---|
-| 1 | 📓 [`B01_teoria_fundamentos.ipynb`](B01_teoria_fundamentos.ipynb): teoría, ejemplos y 4 ejercicios resueltos | 2-3 h |
-| 2 | 📘 [`B01_guia_teorica.pdf`](B01_guia_teorica.pdf): guía de lectura con diagramas, glosario y bibliografía | 1 h |
-| 3 | 📝 [`B01_evaluacion.pdf`](B01_evaluacion.pdf): 25 preguntas tipo examen con solucionario | 50 min |
+| 1 | 📓 [`B01_teoria_fundamentos.ipynb`](B01_teoria_fundamentos.ipynb): teoría, ejemplos, referencias y 4 ejercicios resueltos | 2-3 h |
+| 2 | 📘 [`B01_guia_teorica.pdf`](B01_guia_teorica.pdf): guía de lectura con diagramas, notas al pie, glosario y bibliografía | 1 h |
+| 3 | 🏋️ [`B01_ejercicios.ipynb`](B01_ejercicios.ipynb): 8 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2 h |
+| 4 | 📝 [`B01_evaluacion.pdf`](B01_evaluacion.pdf): 25 preguntas tipo examen | 50 min |
+| 5 | ✅ [`B01_evaluacion_solucionario.pdf`](B01_evaluacion_solucionario.pdf): respuestas con explicación de cada opción | 30 min |
 
 ## Temas
 

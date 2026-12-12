@@ -4,20 +4,26 @@ Material de estudio, en español, para preparar desde cero la certificación
 **Databricks Certified Associate Developer for Apache Spark**. Está pensado para personas que
 nunca han usado Spark ni Databricks.
 
-Cada bloque trae tres piezas:
+Cada bloque trae estas piezas:
 
 | Pieza | Para qué sirve |
 |---|---|
-| 📓 **Notebook de teoría** (`.ipynb`) | Explicación detallada, ejemplos ejecutables, buenas y malas prácticas, tips y ejercicios de 4 niveles (🟢 fácil, 🟡 medio, 🔴 difícil, 🟣 súper difícil) con soluciones explicadas. Se ejecuta en Databricks. |
-| 📘 **Guía teórica** (`.pdf`) | La misma teoría para leer y repasar, con diagramas, glosario y bibliografía para profundizar. |
-| 📝 **Evaluación** (`.pdf` y/o notebook) | Preguntas tipo examen con hoja de respuestas y solucionario explicado. |
+| 📓 **Notebook de teoría** (`Bxx_teoria_*.ipynb`) | Explicación detallada, ejemplos ejecutables, buenas y malas prácticas, tips, referencias para profundizar y ejercicios de 4 niveles (🟢 fácil, 🟡 medio, 🔴 difícil, 🟣 súper difícil) **con** soluciones explicadas. |
+| 📘 **Guía teórica** (`Bxx_guia_teorica.pdf`) | La misma teoría para leer y repasar, con diagramas, glosario, notas al pie con enlaces y bibliografía. |
+| 🏋️ **Cuaderno de ejercicios** (`Bxx_ejercicios.ipynb`) | Solo ejercicios de nivel medio, difícil y súper difícil, con pistas y comprobación automática, **sin** soluciones. |
+| 📝 **Evaluación** (`Bxx_evaluacion.pdf`) | Preguntas tipo examen con hoja de respuestas. |
+| ✅ **Solucionario** (`Bxx_evaluacion_solucionario.pdf`) | La misma evaluación con la respuesta correcta y la explicación de por qué es correcta y por qué cada opción incorrecta no lo es. |
+
+Al final del curso hay un **examen final** (simulacro de certificación) de 45 preguntas en **inglés
+con traducción al español**, con su solucionario explicado.
 
 ## 🚀 Cómo empezar
 
-1. Lee [`00_inicio/README.md`](00_inicio/README.md): explica cómo crear tu cuenta gratuita de
-   Databricks e importar este repositorio.
-2. Sigue los bloques **en orden**. Dentro de cada bloque: notebook → guía PDF → evaluación.
-3. Al final, presenta los simulacros completos del Bloque 22.
+1. Sigue el [**Tutorial de Databricks Free Edition**](00_inicio/Tutorial_Databricks_Free_Edition.pdf)
+   (resumen en [`00_inicio/README.md`](00_inicio/README.md)): crear la cuenta gratuita e importar este repositorio.
+2. Sigue los bloques **en orden**. Dentro de cada bloque:
+   notebook de teoría → guía PDF → cuaderno de ejercicios → evaluación → solucionario.
+3. Al terminar todos los bloques, presenta el [**examen final**](examen_final/) (45 preguntas, 90 minutos).
 
 ## 📋 Sobre el examen (guía oficial de agosto de 2026)
 
@@ -45,7 +51,8 @@ Los cambios principales:
 * ➕ **Nuevo Bloque 17 · Structured Streaming** (10 % del examen; no estaba en el plan original).
 * ➕ **Nuevo Bloque 18 · Spark Connect y modos de despliegue** (5 %).
 * ➕ **Nuevo Bloque 19 · Pandas API on Spark** (5 %).
-* ➕ **Nuevo Bloque 22 · Simulacros de examen** completos (45 preguntas, 90 minutos).
+* ➕ **Examen final** (simulacro de 45 preguntas en inglés con traducción, ya disponible) y
+  **Bloque 22 · Simulacros adicionales**.
 * 🔀 El Bloque 8 (lectura/escritura) incorpora JDBC, SQL directo sobre archivos y tablas
   persistentes con `partitionBy`, `bucketBy` y `sortBy`, que la guía pide explícitamente.
 * 🔀 El Bloque 12 (UDF) incluye UDF con estado y Pandas UDF; el Bloque 13 incluye *garbage collection*.
@@ -73,21 +80,25 @@ Los cambios principales:
 | 19 | **Pandas API on Spark** | 🔜 Nuevo |
 | 20 | Desarrollo en Databricks (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | 🔜 |
 | 21 | Buenas prácticas de desarrollo (clean code, modularidad, logging, testing) | 🔜 |
-| 22 | **Simulacros de examen** | 🔜 Nuevo |
+| 22 | **Simulacros adicionales** | 🔜 Nuevo |
+| 🏁 | [**Examen final del curso**](examen_final/): 45 preguntas en inglés con traducción y solucionario | ✅ Disponible |
 
 ## 📁 Estructura de carpetas
 
 ```
 curso_spark_developer_associate/
 ├── README.md                  ← estás aquí
-├── 00_inicio/                 ← cómo empezar + notebook de configuración (se ejecuta con %run)
+├── 00_inicio/                 ← tutorial de Databricks Free Edition + notebook de configuración
 ├── datos/                     ← datasets del curso (CSV, JSON, Parquet, Excel, texto)
 ├── bloque_01_fundamentos_big_data_spark/
 │   ├── README.md
 │   ├── B01_teoria_fundamentos.ipynb
 │   ├── B01_guia_teorica.pdf
-│   └── B01_evaluacion.pdf
+│   ├── B01_ejercicios.ipynb
+│   ├── B01_evaluacion.pdf
+│   └── B01_evaluacion_solucionario.pdf
 ├── bloque_02_.../             ← (próximamente)
+├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
 
@@ -96,6 +107,8 @@ curso_spark_developer_associate/
 * Las preguntas de evaluación son **originales**: siguen los objetivos de la guía oficial y el
   estilo de los simuladores públicos, pero no reproducen preguntas reales del examen.
 * Los datos son **sintéticos** (empresa ficticia *TiendaDatos*); no contienen información real.
-* Los notebooks se probaron con Apache Spark 4.0 y están escritos para funcionar tanto en
+* Cada notebook trae al inicio su **celda de configuración**, que define `RUTA_DATOS`; así funciona
+  aunque el notebook se importe suelto (en ese caso descarga los datos desde GitHub).
+* Los notebooks se probaron con Apache Spark 4.0 (local) y en Databricks Free Edition (serverless), y están escritos para funcionar tanto en
   cómputo **serverless** (Free Edition) como en clusters clásicos. Cuando algo solo funciona
   en clusters clásicos, el notebook lo indica.
