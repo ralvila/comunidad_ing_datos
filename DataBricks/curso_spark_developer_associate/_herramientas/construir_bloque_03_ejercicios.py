@@ -48,6 +48,14 @@ Este cuaderno es **solo para practicar**: trae ejercicios de nivel 🟡 **medio*
 
 > 💡 Las comprobaciones exigen el **formato exacto** que pide cada enunciado.
 """)
+nb.md("""
+## 📦 Librerías (ejecuta esta celda primero)
+
+La lectura de Excel necesita `openpyxl`, que **no** viene instalado en el cómputo serverless de Databricks.
+`%pip` reinicia Python, por eso va antes de la configuración. En tu computador instálalo una sola vez con
+`pip install openpyxl`.
+""")
+nb.code("%pip install -q openpyxl")
 nb.md(MD_CONFIG)
 nb.code(CODIGO_CONFIG)
 nb.code('''

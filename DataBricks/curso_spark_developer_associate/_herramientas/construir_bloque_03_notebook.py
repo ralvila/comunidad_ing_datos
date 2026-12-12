@@ -68,6 +68,14 @@ bloques prácticos.
 """)
 
 nb.md("## 1. Preparación del entorno")
+nb.md("""
+## 📦 Librerías (ejecuta esta celda primero)
+
+La lectura de Excel necesita `openpyxl`, que **no** viene instalado en el cómputo serverless de Databricks.
+`%pip` reinicia Python, por eso va antes de la configuración. En tu computador instálalo una sola vez con
+`pip install openpyxl`.
+""")
+nb.code("%pip install -q openpyxl")
 nb.md(MD_CONFIG)
 nb.code(CODIGO_CONFIG)
 nb.code('''
@@ -494,11 +502,7 @@ nb.code('''
 # Excel: Spark no tiene lector nativo; para archivos pequeños usamos pandas + openpyxl
 import pandas as pd
 
-try:
-    tiendas_pdf = pd.read_excel(f"{RUTA_DATOS}/excel/tiendas.xlsx")
-except ImportError:
-    print("Falta openpyxl: ejecuta  %pip install openpyxl  y vuelve a correr esta celda.")
-    raise
+tiendas_pdf = pd.read_excel(f"{RUTA_DATOS}/excel/tiendas.xlsx")   # requiere openpyxl (celda %pip del inicio)
 tiendas_excel = spark.createDataFrame(tiendas_pdf)
 tiendas_excel.printSchema()
 display(tiendas_excel.limit(5))
