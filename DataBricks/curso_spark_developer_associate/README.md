@@ -23,7 +23,7 @@ con traducción al español**, con su solucionario explicado.
    (resumen en [`00_inicio/README.md`](00_inicio/README.md)): crear la cuenta gratuita e importar este repositorio.
 2. Sigue los bloques **en orden**. Dentro de cada bloque:
    notebook de teoría → guía PDF → cuaderno de ejercicios → evaluación → solucionario.
-3. Al terminar todos los bloques, presenta el [**examen final**](examen_final/) (45 preguntas, 90 minutos).
+3. Al terminar todos los bloques, presenta los simulacros del [**Bloque 22**](bloque_22_simulacros/); el **Simulacro C es el examen final** (45 preguntas, 90 minutos).
 
 ## 📋 Sobre el examen (guía oficial de agosto de 2026)
 
@@ -51,8 +51,7 @@ Los cambios principales:
 * ➕ **Nuevo Bloque 17 · Structured Streaming** (10 % del examen; no estaba en el plan original).
 * ➕ **Nuevo Bloque 18 · Spark Connect y modos de despliegue** (5 %).
 * ➕ **Nuevo Bloque 19 · Pandas API on Spark** (5 %).
-* ➕ **Examen final** (simulacro de 45 preguntas en inglés con traducción, ya disponible) y
-  **Bloque 22 · Simulacros adicionales**.
+* ➕ **Bloque 22 · Simulacros**: tres simulacros de 45 preguntas en inglés con traducción; el C es el examen final.
 * 🔀 El Bloque 8 (lectura/escritura) incorpora JDBC, SQL directo sobre archivos y tablas
   persistentes con `partitionBy`, `bucketBy` y `sortBy`, que la guía pide explícitamente.
 * 🔀 El Bloque 12 (UDF) incluye UDF con estado y Pandas UDF; el Bloque 13 incluye *garbage collection*.
@@ -61,27 +60,26 @@ Los cambios principales:
 |---|---|---|
 | 01 | [Fundamentos de Big Data y Apache Spark](bloque_01_fundamentos_big_data_spark/) | ✅ Disponible |
 | 02 | [Arquitectura de Apache Spark](bloque_02_arquitectura_spark/) (driver, executors, jobs, stages, tasks, DAG, shuffle, Spark UI) | ✅ Disponible |
-| 03 | Entorno de desarrollo (Spark local, Databricks Free Edition, SparkSession, notebooks) | 🔜 |
-| 04 | DataFrames y datos distribuidos (schemas, tipos, filas, columnas, estructuras complejas) | 🔜 |
-| 05 | Transformaciones básicas (select, filtros, tipos, nulos, ordenamiento, estadísticas) | 🔜 |
-| 06 | Transformaciones avanzadas (groupBy, agregaciones, union, distinct, expresiones) | 🔜 |
-| 07 | Joins (todos los tipos, broadcast join, optimización) | 🔜 |
-| 08 | Lectura y escritura de datos (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | 🔜 |
-| 09 | Funciones de Spark SQL (texto, fechas, condicionales, arrays, structs, maps, JSON) | 🔜 |
-| 10 | Window functions | 🔜 |
-| 11 | Spark SQL (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | 🔜 |
-| 12 | UDF, Pandas UDF y Apache Arrow | 🔜 |
-| 13 | Caché, persistencia, broadcast variables, accumulators y garbage collection | 🔜 |
-| 14 | Arquitectura de ejecución (Catalyst, planes, AQE, repartition, coalesce) | 🔜 |
-| 15 | Optimización de rendimiento (shuffle, skew, pushdown, small files) | 🔜 |
-| 16 | Debugging y resolución de problemas (logs, Spark UI, errores comunes) | 🔜 |
-| 17 | **Structured Streaming** (micro-batch, output modes, sinks, watermarks, ventanas) | 🔜 Nuevo |
-| 18 | **Spark Connect** y modos de despliegue (client, cluster, local) | 🔜 Nuevo |
-| 19 | **Pandas API on Spark** | 🔜 Nuevo |
-| 20 | Desarrollo en Databricks (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | 🔜 |
-| 21 | Buenas prácticas de desarrollo (clean code, modularidad, logging, testing) | 🔜 |
-| 22 | **Simulacros adicionales** | 🔜 Nuevo |
-| 🏁 | [**Examen final del curso**](examen_final/): 45 preguntas en inglés con traducción y solucionario | ✅ Disponible |
+| 03 | [Entorno de desarrollo](bloque_03_entorno_desarrollo/) (Spark local, Databricks Free Edition, SparkSession, notebooks) | ✅ Disponible |
+| 04 | [DataFrames y datos distribuidos](bloque_04_dataframes/) (schemas, tipos, filas, columnas, estructuras complejas) | ✅ Disponible |
+| 05 | [Transformaciones básicas](bloque_05_transformaciones_basicas/) (select, filtros, tipos, nulos, ordenamiento, estadísticas) | ✅ Disponible |
+| 06 | [Transformaciones avanzadas](bloque_06_transformaciones_avanzadas/) (groupBy, agregaciones, union, distinct, expresiones) | ✅ Disponible |
+| 07 | [Joins](bloque_07_joins/) (todos los tipos, broadcast join, optimización) | ✅ Disponible |
+| 08 | [Lectura y escritura de datos](bloque_08_lectura_escritura/) (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | ✅ Disponible |
+| 09 | [Funciones de Spark SQL](bloque_09_funciones_sql/) (texto, fechas, condicionales, arrays, structs, maps, JSON) | ✅ Disponible |
+| 10 | [Window functions](bloque_10_window_functions/) | ✅ Disponible |
+| 11 | [Spark SQL](bloque_11_spark_sql/) (vistas temporales y globales, SQL sobre archivos, integración con PySpark) | ✅ Disponible |
+| 12 | [UDF, Pandas UDF y Arrow](bloque_12_udf_pandas_udf/) (UDF de Python, funciones SQL, Pandas UDF, Apache Arrow) | ✅ Disponible |
+| 13 | [Caché, persistencia y variables compartidas](bloque_13_cache_persistencia/) (cache, persist, checkpoint, broadcast variables, accumulators, memoria y GC) | ✅ Disponible |
+| 14 | [Arquitectura de ejecución](bloque_14_arquitectura_ejecucion/) (Catalyst, planes, AQE, repartition, coalesce) | ✅ Disponible |
+| 15 | [Optimización de rendimiento](bloque_15_optimizacion/) (shuffle, skew, pushdown, small files) | ✅ Disponible |
+| 16 | [Debugging y resolución de problemas](bloque_16_depuracion/) (logs, Spark UI, errores comunes) | ✅ Disponible |
+| 17 | [Structured Streaming](bloque_17_structured_streaming/) (micro-batch, output modes, sinks, watermarks, ventanas) | ✅ Disponible |
+| 18 | [Spark Connect](bloque_18_spark_connect_despliegue/) y modos de despliegue (client, cluster, local) | ✅ Disponible |
+| 19 | [Pandas API on Spark](bloque_19_pandas_api_spark/) | ✅ Disponible |
+| 20 | [Desarrollo en Databricks](bloque_20_desarrollo_databricks/) (workspace, jobs, Git folders, widgets, Unity Catalog, Delta) | ✅ Disponible |
+| 21 | [Buenas prácticas de desarrollo](bloque_21_buenas_practicas/) (clean code, modularidad, logging, testing) | ✅ Disponible |
+| 22 | [Simulacros y examen final](bloque_22_simulacros/) (3 simulacros de 45 preguntas; el C es el examen final 🏁) | ✅ Disponible |
 
 ## 📁 Estructura de carpetas
 
@@ -97,8 +95,27 @@ curso_spark_developer_associate/
 │   ├── B01_ejercicios.ipynb
 │   ├── B01_evaluacion.pdf
 │   └── B01_evaluacion_solucionario.pdf
-├── bloque_02_arquitectura_spark/  ← Bloque 2 (disponible)
-├── examen_final/              ← simulacro final en inglés con traducción + solucionario
+├── bloque_02_arquitectura_spark/  ← Bloque 2
+├── bloque_03_entorno_desarrollo/  ← Bloque 3
+├── bloque_04_dataframes/          ← Bloque 4
+├── bloque_05_transformaciones_basicas/ ← Bloque 5
+├── bloque_06_transformaciones_avanzadas/ ← Bloque 6
+├── bloque_07_joins/ ← Bloque 7
+├── bloque_08_lectura_escritura/ ← Bloque 8
+├── bloque_09_funciones_sql/ ← Bloque 9
+├── bloque_10_window_functions/ ← Bloque 10
+├── bloque_11_spark_sql/ ← Bloque 11
+├── bloque_12_udf_pandas_udf/ ← Bloque 12
+├── bloque_13_cache_persistencia/ ← Bloque 13
+├── bloque_14_arquitectura_ejecucion/ ← Bloque 14
+├── bloque_15_optimizacion/ ← Bloque 15
+├── bloque_16_depuracion/ ← Bloque 16
+├── bloque_17_structured_streaming/ ← Bloque 17
+├── bloque_18_spark_connect_despliegue/ ← Bloque 18
+├── bloque_19_pandas_api_spark/ ← Bloque 19
+├── bloque_20_desarrollo_databricks/ ← Bloque 20
+├── bloque_21_buenas_practicas/ ← Bloque 21
+├── bloque_22_simulacros/ ← Bloque 22
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
 

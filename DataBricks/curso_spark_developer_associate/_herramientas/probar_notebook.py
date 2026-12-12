@@ -28,6 +28,9 @@ def main(ruta_nb):
             for sub in celdas_codigo(destino):
                 exec(compile(sub, str(destino), "exec"), entorno)
             continue
+        if src.strip().startswith("%pip"):
+            print(f"\n────── celda {i} (se omite en local: {src.strip().splitlines()[-1]}) ──────")
+            continue
         print(f"\n────── celda {i} ──────")
         exec(compile(src, f"celda_{i}", "exec"), entorno)
     print("\n✅ Todas las celdas se ejecutaron sin errores.")
