@@ -64,7 +64,7 @@ Los cambios principales:
 | 03 | [Entorno de desarrollo](bloque_03_entorno_desarrollo/) (Spark local, Databricks Free Edition, SparkSession, notebooks) | ✅ Disponible |
 | 04 | [DataFrames y datos distribuidos](bloque_04_dataframes/) (schemas, tipos, filas, columnas, estructuras complejas) | ✅ Disponible |
 | 05 | [Transformaciones básicas](bloque_05_transformaciones_basicas/) (select, filtros, tipos, nulos, ordenamiento, estadísticas) | ✅ Disponible |
-| 06 | Transformaciones avanzadas (groupBy, agregaciones, union, distinct, expresiones) | 🔜 |
+| 06 | [Transformaciones avanzadas](bloque_06_transformaciones_avanzadas/) (groupBy, agregaciones, union, distinct, expresiones) | ✅ Disponible |
 | 07 | Joins (todos los tipos, broadcast join, optimización) | 🔜 |
 | 08 | Lectura y escritura de datos (CSV, JSON, Parquet, Delta, ORC, Avro, JDBC, particionado, bucketing) | 🔜 |
 | 09 | Funciones de Spark SQL (texto, fechas, condicionales, arrays, structs, maps, JSON) | 🔜 |
@@ -101,6 +101,7 @@ curso_spark_developer_associate/
 ├── bloque_03_entorno_desarrollo/  ← Bloque 3
 ├── bloque_04_dataframes/          ← Bloque 4
 ├── bloque_05_transformaciones_basicas/ ← Bloque 5
+├── bloque_06_transformaciones_avanzadas/ ← Bloque 6
 ├── examen_final/              ← simulacro final en inglés con traducción + solucionario
 └── _herramientas/             ← scripts que generan datos, notebooks y PDF (para mantenedores)
 ```
