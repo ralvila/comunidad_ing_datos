@@ -1394,3 +1394,46 @@ def candidatos(nombre, columna, desde, hasta=None):
 
 print("✅ Preparación lista: ventas_df(), crear_vacia(), escribir_por_lotes(), archivos(), candidatos()")
 '''
+
+PREP_B22 = '''
+# 🧰 Preparación del Bloque 22: un esquema propio para el bloque y utilidades para inspeccionar objetos
+import os
+import tempfile
+
+ESQ = f"{ESQUEMA}_{PREFIJO}"                                     # esquema del bloque (se crea de cero)
+ESQ_COMPLETO = f"{CATALOGO}.{ESQ}" if EN_DATABRICKS else ESQ     # en local no hay catálogos de Unity Catalog
+EXTERNAS_DISPONIBLES = not EN_DATABRICKS   # Free Edition no permite ubicaciones externas; en local usamos carpetas
+RUTA_EXTERNA = os.path.join(tempfile.gettempdir(), f"curso_de_externas_{PREFIJO}")
+
+
+def n(objeto):
+    """Nombre completo de un objeto del esquema del bloque."""
+    return f"{ESQ_COMPLETO}.{objeto}"
+
+
+def info(nombre, fila):
+    """Valor de una fila de DESCRIBE TABLE EXTENDED (p. ej. 'Type', 'Location', 'Comment', 'Owner')."""
+    for r in spark.sql(f"DESCRIBE TABLE EXTENDED {nombre}").collect():
+        if r["col_name"] == fila:
+            return r["data_type"]
+    return None
+
+
+def tipo(nombre):
+    return info(nombre, "Type")
+
+
+def existe(nombre):
+    return spark.catalog.tableExists(nombre)
+
+
+spark.sql(f"DROP SCHEMA IF EXISTS {ESQ_COMPLETO} CASCADE")
+spark.sql(f"CREATE SCHEMA {ESQ_COMPLETO} COMMENT 'Esquema de práctica del bloque 22'")
+import shutil
+shutil.rmtree(RUTA_EXTERNA, ignore_errors=True)
+spark.createDataFrame(
+    [(1, "Ana", " bogotá "), (2, "Luis", "MEDELLÍN"), (3, "Marta", "cali"), (4, "Jorge", "Bogotá"),
+     (5, "Sofía", "medellín ")], "id BIGINT, nombre STRING, ciudad STRING").createOrReplaceTempView("clientes_origen")
+print(f"✅ Esquema {ESQ_COMPLETO} creado | vista temporal clientes_origen (5 filas) | "
+      f"tablas externas: {'sí (carpeta local)' if EXTERNAS_DISPONIBLES else 'no en Free Edition'}")
+'''
