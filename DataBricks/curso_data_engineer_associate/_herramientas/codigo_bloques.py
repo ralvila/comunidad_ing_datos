@@ -295,3 +295,28 @@ class ApiInestable:
 
 print("✅ Bloque 8 listo | api_tiendas(), api_pedidos(), ApiInestable | RUTA_SALIDA =", RUTA_SALIDA)
 '''
+
+PREP_B09 = '''
+# 🧰 Preparación del Bloque 9: tablas con datos semiestructurados
+from pyspark.sql import functions as F
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+TE = tabla("b09_eventos_json")   # eventos web guardados como TEXTO JSON (una columna `json`)
+TP = tabla("b09_pedidos")        # pedidos (sin repetidos) con el array anidado `items`
+TPR = tabla("b09_productos")     # productos con el struct `proveedor` y el array `etiquetas`
+
+
+def guardar(df, nombre):
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(nombre)
+
+
+guardar(spark.read.text(f"{RUTA_LANDING}/eventos_web").withColumnRenamed("value", "json"), TE)
+guardar(spark.read.schema(ESQUEMA_PEDIDOS).json(f"{RUTA_LANDING}/pedidos").dropDuplicates(), TP)
+guardar(spark.read.json(f"{RUTA_LANDING}/productos"), TPR)
+print("✅ Bloque 9 listo |", TE, spark.table(TE).count(), "|", TP, spark.table(TP).count(), "|", TPR,
+      spark.table(TPR).count())
+'''
