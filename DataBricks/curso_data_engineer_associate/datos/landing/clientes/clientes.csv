@@ -1,0 +1,506 @@
+id_cliente,nombre,email,edad,ciudad,codigo_pais,fecha_registro,segmento
+1,Diego Ortiz,diego.ortiz1@correo.example,72,Monterrey,MX,2023-12-12,estandar
+2,Daniela Castro,daniela.castro2@correo.example,45,Cali,CO,2023-04-14,plata
+3,Martín Moreno,martin.moreno3@correo.example,80,Valparaíso,CL,2021-06-13,estandar
+4,Ana Díaz,ana.diaz4@correo.example,63,Monterrey,MX,2023-12-14,estandar
+5,Lucía Moreno,lucia.moreno5@correo.example,48,Monterrey,MX,2020-09-06,oro
+6,Tomás Torres,tomas.torres6@correo.example,62,Arequipa,PE,2021-09-22,plata
+7,Isabella Castro,isabella.castro7@correo.example,74,Monterrey,MX,04/07/2021,oro
+8,Paula Moreno,paula.moreno8@correo.example,67,Córdoba,AR,2021-06-16,plata
+9,Tomás Rodríguez,tomas.rodriguez9@correo.example,68,Córdoba,AR,2024-07-20,estandar
+10,Jorge Castro,jorge.castro10@correo.example,41,Madrid,ES,2020-05-11,estandar
+11,Santiago Gómez,santiago.gomez11@correo.example,77,Santiago,CL,07/07/2020,estandar
+12,Sofía Díaz,sofia.diaz12@correo.example,66,Cali,CO,2024-03-19,estandar
+13,Ana Flores,ana.flores13@correo.example,62,Valencia,ES,2024-04-24,oro
+14,Tomás Díaz,tomas.diaz14@correo.example,23,Valparaíso,CL,2023-05-09,estandar
+15,Lucía Ramírez,lucia.ramirez15@correo.example,42,Lima,PE,2024-07-12,oro
+16,Isabella Martínez,isabella.martinez16@correo.example,19,Bogotá,CO,2023-08-16,estandar
+17,Camila Ramírez,camila.ramirez17@correo.example,57,Santiago,CL,2020-09-05,estandar
+18,Paula Sánchez,paula.sanchez18@correo.example,22,Valparaíso,CL,2022-07-28,estandar
+19,Jorge Rodríguez,jorge.rodriguez19@correo.example,59,Madrid,ES,14/09/2024,estandar
+20,Ana Gómez,ana.gomez20@correo.example,26,Madrid,ES,2024-05-27,estandar
+21,Jorge Rojas,jorge.rojas21@correo.example,29,Córdoba,AR,2022-04-28,estandar
+22,Daniela Moreno,daniela.moreno22@correo.example,25,Valparaíso,CL,2020-12-28,plata
+23,Sofía Díaz,sofia.diaz23@correo.example,52,Cali,CO,2024-12-04,estandar
+24,Ana Vargas,ana.vargas24@correo.example,25,Monterrey,MX,2023-11-08,plata
+25,Tomás Sánchez,tomas.sanchez25@correo.example,68,Arequipa,PE,2021-07-03,estandar
+26,Santiago Pérez,santiago.perez26@correo.example,59,Cali,CO,2024-04-03,estandar
+27,Camila Torres,camila.torres27@correo.example,34,Lima,PE,2021-08-19,estandar
+28,Valentina Castro,VALENTINA.CASTRO28@CORREO.EXAMPLE,61,Cali,CO,26/04/2021,estandar
+29,Mateo Flores,mateo.flores29@correo.example,,Valparaíso,CL,2023-09-02,estandar
+30,Sofía Ortiz,sofia.ortiz30@correo.example,50,Valparaíso,CL,2024-12-03,estandar
+31,Mateo Rodríguez,mateo.rodriguez31@correo.example,36,Valencia,ES,03/12/2024,oro
+32,Carlos Ramírez,carlos.ramirez32@correo.example,53,Santiago,CL,2020-02-11,plata
+33,Carlos Pérez,carlos.perez33@correo.example,59,Arequipa,PE,2020-03-17,estandar
+34,Laura Gómez,laura.gomez34@correo.example,32,Buenos Aires,AR,2022-02-11,estandar
+35,Ana Rojas,ana.rojas35@correo.example,48,Córdoba,AR,12/04/2021,estandar
+36,Camila Gómez,camila.gomez36@correo.example,,Valencia,ES,2024-09-15,plata
+37,Camila Flores,camila.flores37@correo.example,21,Bogotá,CO,2020-01-24,estandar
+38,Lucía Rojas,lucia.rojas38@correo.example,39,Madrid,ES,2024-06-06,estandar
+39,Daniela Ortiz,daniela.ortiz39@correo.example,28,Arequipa,PE,2024-06-03,estandar
+40,Ana Vargas,ana.vargas40@correo.example,37,Arequipa,PE,16/06/2024,estandar
+41,Valentina Gómez,valentina.gomez41@correo.example,62,Valencia,ES,2020-02-07,estandar
+42,Luis Rojas,luis.rojas42@correo.example,79,Santiago,CL,2022-11-23,estandar
+43,Isabella Flores,isabella.flores43@correo.example,30,Lima,PE,2020-03-26,plata
+44,Diego Ramírez,diego.ramirez44@correo.example,18,Córdoba,AR,2022-03-06,oro
+45,Mateo Pérez,mateo.perez45@correo.example,19,Madrid,ES,2021-01-02,estandar
+46,Ana Vargas,ana.vargas46@correo.example,33,Bogotá,CO,2021-03-18,estandar
+47,Camila Moreno,camila.moreno47@correo.example,37,Cali,CO,2024-01-28,estandar
+48,Felipe Moreno,felipe.moreno48@correo.example,47,Cali,CO,2021-05-20,estandar
+49,María Martínez,maria.martinez49@correo.example,38,Valparaíso,CL,2021-06-27,estandar
+50,Camila Flores,camila.flores50@correo.example,69,Barcelona,ES,2022-10-07,estandar
+51,Mateo Vargas,mateo.vargas51@correo.example,65,Santiago,CL,2023-04-23,estandar
+52,Camila López,camila.lopez52@correo.example,58,Córdoba,AR,2024-11-10,estandar
+53,Lucía López,lucia.lopez53@correo.example,53,Córdoba,AR,2022-07-27,estandar
+54,Camila López,camila.lopez54@correo.example,78,Valencia,ES,2022-10-10,plata
+55,Paula Sánchez,paula.sanchez55@correo.example,29,Santiago,CL,2021-11-07,estandar
+56,Valentina Gómez,valentina.gomez56@correo.example,48,Córdoba,AR,2023-06-06,estandar
+57,Luis Díaz,luis.diaz57@correo.example,67,Madrid,ES,2024-10-10,plata
+58,Paula Torres,paula.torres58@correo.example,67,Lima,PE,2020-06-10,oro
+59,Lucía Flores,lucia.flores59@correo.example,37,Ciudad de México,MX,2021-02-26,estandar
+60,Paula Gómez,,50,Bogotá,CO,09/05/2022,oro
+61,Felipe Flores,felipe.flores61@correo.example,38,Córdoba,AR,2023-05-27,estandar
+62,Felipe Gómez,felipe.gomez62@correo.example,30,Medellín,CO,2022-01-19,estandar
+63,Isabella Ramírez,isabella.ramirez63@correo.example,64,Monterrey,MX,2024-07-26,estandar
+64,Tomás Ramírez,tomas.ramirez64@correo.example,38,Valparaíso,CL,2024-10-13,estandar
+65,Camila Vargas,CAMILA.VARGAS65@CORREO.EXAMPLE,34,Monterrey,MX,2023-02-25,estandar
+66,Isabella López,isabella.lopez66@correo.example,50,Lima,PE,2020-02-29,estandar
+67,Valentina Moreno,valentina.moreno67@correo.example,59,Guadalajara,MX,2024-09-17,estandar
+68,Tomás Sánchez,tomas.sanchez68@correo.example,26,Monterrey,MX,2023-12-14,estandar
+69,Luis Torres,luis.torres69@correo.example,62,Córdoba,AR,2021-01-01,estandar
+70,Jorge Pérez,JORGE.PEREZ70@CORREO.EXAMPLE,57,Barcelona,ES,2021-01-15,plata
+71,Ana Ramírez,ana.ramirez71@correo.example,44,Ciudad de México,MX,2023-01-16,plata
+72,Lucía Rodríguez,,62,Valparaíso,CL,2020-07-12,estandar
+73,Ana Pérez,ana.perez73@correo.example,30,Lima,PE,2024-07-30,estandar
+74,Felipe Sánchez,felipe.sanchez74@correo.example,72,Córdoba,AR,2024-11-17,plata
+75,Diego Ortiz,diego.ortiz75@correo.example,30,Lima,PE,2020-07-06,plata
+76,Mateo Pérez,mateo.perez76@correo.example,79,Medellín,CO,2023-08-05,estandar
+77,Lucía Torres,lucia.torres77@correo.example,74,Córdoba,AR,26/03/2022,plata
+78,Felipe Gómez,felipe.gomez78@correo.example,42,Cali,CO,2023-02-20,estandar
+79,Luis Flores,luis.flores79@correo.example,70,Buenos Aires,AR,2020-06-10,plata
+80,Diego Rodríguez,diego.rodriguez80@correo.example,24,Medellín,CO,2020-05-23,plata
+81,Laura Ortiz,laura.ortiz81@correo.example,19,Lima,PE,2020-02-14,estandar
+82,Jorge Torres,jorge.torres82@correo.example,51,Bogotá,CO,2024-03-13,plata
+83,Camila Gómez,camila.gomez83@correo.example,62,Buenos Aires,AR,2021-05-10,estandar
+84,Paula Flores,PAULA.FLORES84@CORREO.EXAMPLE,67,Santiago,CL,2021-05-25,estandar
+85,Laura Rojas,laura.rojas85@correo.example,20,Valparaíso,CL,2022-10-18,plata
+86,Diego Díaz,diego.diaz86@correo.example,19,Arequipa,PE,2024-04-19,estandar
+87,Paula Pérez,paula.perez87@correo.example,53,Lima,PE,2022-01-24,estandar
+88,Carlos López,carlos.lopez88@correo.example,66,Santiago,CL,2020-01-12,estandar
+89,Mateo Martínez,mateo.martinez89@correo.example,69,Buenos Aires,AR,2020-03-15,plata
+90,Tomás Rodríguez,tomas.rodriguez90@correo.example,58,Buenos Aires,AR,2023-11-22,oro
+91,Sofía Moreno,sofia.moreno91@correo.example,18,Medellín,CO,2020-12-10,estandar
+92,Luis Moreno,LUIS.MORENO92@CORREO.EXAMPLE,58,Buenos Aires,AR,2023-12-06,estandar
+93,Luis Vargas,luis.vargas93@correo.example,,Guadalajara,MX,2022-08-08,estandar
+94,María Ortiz,maria.ortiz94@correo.example,50,Barcelona,ES,2020-12-17,estandar
+95,Jorge Ortiz,,78,Cali,CO,2020-06-01,plata
+96,Andrés Moreno,andres.moreno96@correo.example,25,Madrid,ES,2024-06-24,estandar
+97,Isabella Martínez,isabella.martinez97@correo.example,78,Barcelona,ES,2022-05-07,estandar
+98,Laura García,laura.garcia98@correo.example,37,Valencia,ES,2020-08-24,estandar
+99,Laura Pérez,laura.perez99@correo.example,65,Buenos Aires,AR,2020-01-22,plata
+100,Laura López,laura.lopez100@correo.example,50,Monterrey,MX,2024-03-17,estandar
+101,María Gómez,maria.gomez101@correo.example,19,Medellín,CO,2021-09-29,estandar
+102,Lucía Rojas,lucia.rojas102@correo.example,71,Barcelona,ES,2022-06-28,estandar
+103,María Rojas,maria.rojas103@correo.example,34,Córdoba,AR,2022-06-28,plata
+104,Santiago Moreno,santiago.moreno104@correo.example,19,Buenos Aires,AR,2024-08-02,estandar
+105,Diego Rojas,diego.rojas105@correo.example,32,Guadalajara,MX,2023-09-23,estandar
+106,Camila Rojas,camila.rojas106@correo.example,42,Monterrey,MX,2021-09-12,estandar
+107,Daniela Díaz,daniela.diaz107@correo.example,37,Ciudad de México,MX,2020-03-17,plata
+108,Laura Gómez,laura.gomez108@correo.example,37,Santiago,CL,2023-07-27,plata
+109,Paula Flores,paula.flores109@correo.example,74,Arequipa,PE,2022-04-27,plata
+110,Martín Vargas,martin.vargas110@correo.example,45,Córdoba,AR,2022-12-12,estandar
+111,Mateo Díaz,mateo.diaz111@correo.example,19,Lima,PE,2021-12-30,estandar
+112,Jorge Moreno,jorge.moreno112@correo.example,41,Lima,PE,2024-07-25,estandar
+113,Carlos López,carlos.lopez113@correo.example,74,Monterrey,MX,2022-07-25,estandar
+114,Andrés Flores,andres.flores114@correo.example,60,Buenos Aires,AR,2020-07-17,estandar
+115,Santiago López,santiago.lopez115@correo.example,73,Barcelona,ES,2024-08-03,estandar
+116,Jorge López,jorge.lopez116@correo.example,76,Bogotá,CO,2020-11-01,plata
+117,Tomás Castro,  tomas.castro117@correo.example ,22,Guadalajara,MX,2023-11-05,estandar
+118,Daniela Moreno,daniela.moreno118@correo.example,22,Córdoba,AR,2020-04-06,plata
+119,Paula Díaz,paula.diaz119@correo.example,56,Valparaíso,CL,11/12/2020,estandar
+120,Santiago López,santiago.lopez120@correo.example,23,Valencia,ES,2024-03-20,plata
+121,Valentina Flores,valentina.flores121@correo.example,70,Santiago,CL,2024-11-10,estandar
+122,Valentina Rodríguez,valentina.rodriguez122@correo.example,72,Arequipa,PE,2022-12-15,estandar
+123,Laura Ortiz,laura.ortiz123@correo.example,25,Monterrey,MX,2022-11-25,estandar
+124,Sofía Flores,sofia.flores124@correo.example,59,Barcelona,ES,2023-07-30,estandar
+125,Martín Rojas,martin.rojas125@correo.example,66,Valencia,ES,2022-02-02,estandar
+126,Camila Rojas,,34,Córdoba,AR,2021-12-30,estandar
+127,Santiago Ortiz,santiago.ortiz127@correo.example,52,Bogotá,CO,2024-11-03,estandar
+128,Camila Castro,camila.castro128@correo.example,31,Buenos Aires,AR,2024-11-06,estandar
+129,Andrés Pérez,andres.perez129@correo.example,24,Cali,CO,2024-11-15,estandar
+130,Paula Rodríguez,paula.rodriguez130@correo.example,22,Buenos Aires,AR,2024-11-25,plata
+131,María Rojas,maria.rojas131@correo.example,,Medellín,CO,2024-09-03,estandar
+132,Mateo Ortiz,mateo.ortiz132@correo.example,77,Monterrey,MX,2022-04-29,estandar
+133,Isabella Rodríguez,isabella.rodriguez133@correo.example,58,Cali,CO,2023-03-21,estandar
+134,Ana Ramírez,ana.ramirez134@correo.example,47,Cali,CO,2022-05-30,estandar
+135,Sofía Flores,sofia.flores135@correo.example,30,Guadalajara,MX,2023-11-13,estandar
+136,Mateo Rojas,mateo.rojas136@correo.example,35,Cali,CO,2020-01-21,estandar
+137,Camila Torres,camila.torres137@correo.example,62,Bogotá,CO,2023-02-25,estandar
+138,Mateo Gómez,mateo.gomez138@correo.example,34,Monterrey,MX,2023-02-05,estandar
+139,Mateo Sánchez,mateo.sanchez139@correo.example,56,Ciudad de México,MX,2022-01-06,estandar
+140,Diego Rodríguez,diego.rodriguez140@correo.example,76,Lima,PE,2021-04-08,plata
+141,Lucía Torres,lucia.torres141@correo.example,31,Valparaíso,CL,2024-06-05,estandar
+142,Santiago Martínez,santiago.martinez142@correo.example,76,Santiago,CL,2021-09-03,oro
+143,Diego Castro,diego.castro143@correo.example,19,Medellín,CO,2023-09-01,estandar
+144,Camila López,camila.lopez144@correo.example,52,Buenos Aires,AR,2022-12-02,estandar
+145,Laura Moreno,laura.moreno145@correo.example,73,Barcelona,ES,2022-05-28,estandar
+146,Valentina Vargas,valentina.vargas146@correo.example,66,Santiago,CL,2024-04-11,estandar
+147,Luis Rodríguez,luis.rodriguez147@correo.example,76,Valparaíso,CL,2023-09-12,oro
+148,Valentina López,valentina.lopez148@correo.example,47,Monterrey,MX,2023-08-14,estandar
+149,Luis Moreno,luis.moreno149@correo.example,30,Córdoba,AR,2024-07-01,estandar
+150,Santiago Ramírez,santiago.ramirez150@correo.example,42,Valparaíso,CL,2023-02-13,plata
+151,Martín Moreno,martin.moreno151@correo.example,65,Córdoba,AR,2024-01-02,estandar
+152,Sofía Torres,SOFIA.TORRES152@CORREO.EXAMPLE,77,Guadalajara,MX,2020-12-26,estandar
+153,Daniela Ortiz,daniela.ortiz153@correo.example,36,Cali,CO,2024-10-15,estandar
+154,Luis Torres,luis.torres154@correo.example,51,Valparaíso,CL,2024-07-15,plata
+155,Santiago Martínez,santiago.martinez155@correo.example,73,Bogotá,CO,2021-07-27,estandar
+156,Camila Flores,camila.flores156@correo.example,76,Ciudad de México,MX,2023-10-11,estandar
+157,Valentina Moreno,valentina.moreno157@correo.example,22,Buenos Aires,AR,2022-11-26,estandar
+158,Valentina Rojas,valentina.rojas158@correo.example,53,Cali,CO,2020-07-09,estandar
+159,Tomás García,TOMAS.GARCIA159@CORREO.EXAMPLE,,Medellín,CO,2020-02-02,estandar
+160,Ana García,ANA.GARCIA160@CORREO.EXAMPLE,67,Santiago,CL,2020-02-06,estandar
+161,Martín Gómez,martin.gomez161@correo.example,30,Santiago,CL,24/03/2021,estandar
+162,Paula Moreno,paula.moreno162@correo.example,79,Valparaíso,CL,2023-11-23,plata
+163,Carlos Ramírez,carlos.ramirez163@correo.example,33,Santiago,CL,2020-06-20,oro
+164,Luis Ramírez,luis.ramirez164@correo.example,42,Bogotá,CO,2020-01-08,plata
+165,María Castro,  maria.castro165@correo.example ,76,Santiago,CL,2021-12-20,estandar
+166,Lucía Castro,LUCIA.CASTRO166@CORREO.EXAMPLE,56,Valparaíso,CL,2023-12-13,estandar
+167,Camila Moreno,camila.moreno167@correo.example,56,Lima,PE,2023-04-12,plata
+168,Sofía Sánchez,SOFIA.SANCHEZ168@CORREO.EXAMPLE,24,Valparaíso,CL,2020-09-20,estandar
+169,Tomás López,tomas.lopez169@correo.example,76,Guadalajara,MX,2024-10-27,oro
+170,Ana Rojas,ana.rojas170@correo.example,21,Valparaíso,CL,2021-10-05,estandar
+171,Andrés Flores,andres.flores171@correo.example,75,Medellín,CO,2022-04-29,estandar
+172,Sofía Torres,sofia.torres172@correo.example,75,Lima,PE,2020-10-09,estandar
+173,Andrés Castro,andres.castro173@correo.example,60,Santiago,CL,2022-11-24,estandar
+174,Lucía Ramírez,lucia.ramirez174@correo.example,28,Monterrey,MX,2020-02-25,estandar
+175,Daniela García,daniela.garcia175@correo.example,,Madrid,ES,2023-07-21,plata
+176,Carlos Ortiz,carlos.ortiz176@correo.example,21,Bogotá,CO,2021-10-02,estandar
+177,Lucía Flores,lucia.flores177@correo.example,78,Ciudad de México,MX,2022-01-16,oro
+178,Felipe Gómez,felipe.gomez178@correo.example,62,Valparaíso,CL,2020-03-08,estandar
+179,Jorge López,jorge.lopez179@correo.example,19,Ciudad de México,MX,2021-12-08,estandar
+180,Tomás Rojas,tomas.rojas180@correo.example,32,Madrid,ES,2023-05-16,estandar
+181,Isabella Flores,,25,Buenos Aires,AR,2021-02-16,plata
+182,Luis Castro,luis.castro182@correo.example,63,Guadalajara,MX,2024-01-13,estandar
+183,Carlos Pérez,carlos.perez183@correo.example,53,Córdoba,AR,2023-07-14,estandar
+184,Tomás Castro,,42,Lima,PE,2020-08-03,estandar
+185,Ana Gómez,ana.gomez185@correo.example,18,Guadalajara,MX,2020-11-16,oro
+186,Carlos Martínez,carlos.martinez186@correo.example,25,Buenos Aires,AR,2020-10-07,estandar
+187,Laura García,laura.garcia187@correo.example,58,Lima,PE,2021-03-14,plata
+188,Mateo Gómez,mateo.gomez188@correo.example,31,Valencia,ES,2024-01-14,plata
+189,Paula Rojas,paula.rojas189@correo.example,20,Guadalajara,MX,2024-06-05,plata
+190,Mateo Ramírez,mateo.ramirez190@correo.example,61,Ciudad de México,MX,2022-03-04,estandar
+191,Daniela Castro,daniela.castro191@correo.example,69,Córdoba,AR,2020-05-24,estandar
+192,Daniela Rojas,,23,Santiago,CL,2024-08-27,estandar
+193,Isabella Rodríguez,isabella.rodriguez193@correo.example,78,Barcelona,ES,2020-02-13,estandar
+194,Santiago Rodríguez,santiago.rodriguez194@correo.example,47,Buenos Aires,AR,2023-11-26,estandar
+195,Felipe Ortiz,,34,Medellín,CO,2024-03-29,estandar
+196,Martín Ramírez,martin.ramirez196@correo.example,52,Bogotá,CO,2022-07-30,plata
+197,Lucía Castro,lucia.castro197@correo.example,55,Valparaíso,CL,2020-01-09,estandar
+198,Santiago Ramírez,SANTIAGO.RAMIREZ198@CORREO.EXAMPLE,,Lima,PE,2023-02-25,estandar
+199,Jorge Pérez,jorge.perez199@correo.example,39,Bogotá,CO,2022-12-27,plata
+200,Martín Moreno,martin.moreno200@correo.example,68,Medellín,CO,2020-02-23,estandar
+201,Ana García,ana.garcia201@correo.example,72,Guadalajara,MX,2024-07-21,estandar
+202,María Castro,maria.castro202@correo.example,49,Lima,PE,2023-06-19,estandar
+203,Isabella Gómez,isabella.gomez203@correo.example,46,Córdoba,AR,2021-03-21,estandar
+204,Isabella Torres,isabella.torres204@correo.example,75,Guadalajara,MX,2021-03-01,estandar
+205,Jorge Martínez,  jorge.martinez205@correo.example ,66,Córdoba,AR,2022-02-01,estandar
+206,Martín Rojas,martin.rojas206@correo.example,76,Santiago,CL,2021-12-19,plata
+207,Sofía Pérez,sofia.perez207@correo.example,78,Cali,CO,2022-06-03,estandar
+208,Jorge Ortiz,jorge.ortiz208@correo.example,74,Cali,CO,2021-01-21,estandar
+209,Felipe Martínez,felipe.martinez209@correo.example,57,Córdoba,AR,2023-10-04,estandar
+210,Jorge Rodríguez,jorge.rodriguez210@correo.example,54,Santiago,CL,2021-11-19,estandar
+211,Felipe Rojas,felipe.rojas211@correo.example,63,Guadalajara,MX,2020-11-04,plata
+212,Valentina Flores,valentina.flores212@correo.example,78,Medellín,CO,2020-05-24,estandar
+213,Laura Castro,laura.castro213@correo.example,76,Buenos Aires,AR,2022-12-27,estandar
+214,Valentina Flores,valentina.flores214@correo.example,,Bogotá,CO,2023-01-17,plata
+215,María Vargas,MARIA.VARGAS215@CORREO.EXAMPLE,71,Santiago,CL,2024-04-16,plata
+216,Paula Martínez,paula.martinez216@correo.example,44,Lima,PE,2023-08-09,plata
+217,Ana Martínez,ana.martinez217@correo.example,63,Medellín,CO,2023-12-21,oro
+218,Diego Rojas,diego.rojas218@correo.example,60,Bogotá,CO,2021-12-27,estandar
+219,Lucía Martínez,lucia.martinez219@correo.example,20,Cali,CO,2021-12-20,estandar
+220,Jorge Martínez,jorge.martinez220@correo.example,36,Arequipa,PE,2023-07-01,estandar
+221,María Ramírez,maria.ramirez221@correo.example,59,Monterrey,MX,2023-07-06,plata
+222,Laura Flores,laura.flores222@correo.example,35,Medellín,CO,2021-10-30,estandar
+223,Paula García,paula.garcia223@correo.example,41,Córdoba,AR,2023-05-26,estandar
+224,Mateo Castro,mateo.castro224@correo.example,35,Barcelona,ES,2020-10-09,oro
+225,Santiago Martínez,santiago.martinez225@correo.example,59,Arequipa,PE,2022-05-13,estandar
+226,Sofía Vargas,sofia.vargas226@correo.example,28,Valparaíso,CL,2020-02-17,estandar
+227,Martín López,martin.lopez227@correo.example,78,Madrid,ES,2021-03-04,oro
+228,Andrés García,andres.garcia228@correo.example,74,Valparaíso,CL,2022-07-12,estandar
+229,María García,maria.garcia229@correo.example,45,Buenos Aires,AR,2024-10-25,plata
+230,Andrés Torres,andres.torres230@correo.example,45,Bogotá,CO,2024-08-31,estandar
+231,Valentina Sánchez,valentina.sanchez231@correo.example,43,Lima,PE,2024-08-08,estandar
+232,Daniela Vargas,daniela.vargas232@correo.example,62,Valparaíso,CL,2020-08-19,estandar
+233,Isabella Ramírez,isabella.ramirez233@correo.example,18,Bogotá,CO,2020-10-27,estandar
+234,Valentina Flores,valentina.flores234@correo.example,,Ciudad de México,MX,2021-11-11,estandar
+235,Daniela Ortiz,DANIELA.ORTIZ235@CORREO.EXAMPLE,50,Arequipa,PE,2022-09-22,estandar
+236,Laura Rojas,laura.rojas236@correo.example,59,Barcelona,ES,2023-05-01,estandar
+237,Camila Castro,,59,Santiago,CL,2022-02-01,plata
+238,Santiago Moreno,santiago.moreno238@correo.example,22,Medellín,CO,2024-01-21,plata
+239,Valentina Ramírez,valentina.ramirez239@correo.example,77,Lima,PE,2022-09-28,estandar
+240,Valentina Rodríguez,valentina.rodriguez240@correo.example,71,Ciudad de México,MX,2020-05-26,estandar
+241,Sofía Flores,sofia.flores241@correo.example,49,Valparaíso,CL,2021-10-02,estandar
+242,Camila Ramírez,camila.ramirez242@correo.example,73,Córdoba,AR,27/06/2020,estandar
+243,Laura Pérez,laura.perez243@correo.example,46,Lima,PE,2024-02-15,oro
+244,Valentina Flores,valentina.flores244@correo.example,25,Medellín,CO,2021-07-17,estandar
+245,Felipe Ortiz,felipe.ortiz245@correo.example,37,Guadalajara,MX,2022-09-11,estandar
+246,Daniela Sánchez,daniela.sanchez246@correo.example,26,Monterrey,MX,2020-12-04,plata
+247,Felipe Moreno,felipe.moreno247@correo.example,73,Bogotá,CO,2024-01-31,estandar
+248,Luis Castro,luis.castro248@correo.example,70,Buenos Aires,AR,2020-11-23,plata
+249,Diego Sánchez,diego.sanchez249@correo.example,66,Ciudad de México,MX,2020-07-09,plata
+250,Carlos Ramírez,carlos.ramirez250@correo.example,66,Barcelona,ES,2021-11-14,estandar
+251,Camila Rojas,camila.rojas251@correo.example,41,Santiago,CL,2023-08-25,estandar
+252,Diego Gómez,diego.gomez252@correo.example,68,Valparaíso,CL,2020-05-22,estandar
+253,Martín Flores,martin.flores253@correo.example,48,Lima,PE,2024-03-09,estandar
+254,Mateo Gómez,mateo.gomez254@correo.example,45,Lima,PE,2022-03-25,estandar
+255,María Díaz,,37,Medellín,CO,2024-09-25,estandar
+256,Mateo Flores,mateo.flores256@correo.example,51,Santiago,CL,2023-12-08,estandar
+257,Jorge Gómez,jorge.gomez257@correo.example,,Santiago,CL,2021-06-08,estandar
+258,Paula Torres,,68,Ciudad de México,MX,2021-11-28,estandar
+259,Carlos Gómez,carlos.gomez259@correo.example,37,Monterrey,MX,2022-01-27,plata
+260,Valentina Ramírez,valentina.ramirez260@correo.example,75,Valparaíso,CL,2023-09-16,plata
+261,Mateo Sánchez,mateo.sanchez261@correo.example,52,Madrid,ES,2020-12-05,estandar
+262,Sofía Castro,sofia.castro262@correo.example,59,Bogotá,CO,2023-11-15,estandar
+263,Lucía Castro,,38,Lima,PE,2022-10-08,oro
+264,Tomás Sánchez,tomas.sanchez264@correo.example,33,Valencia,ES,2022-08-27,plata
+265,Jorge Flores,jorge.flores265@correo.example,48,Santiago,CL,2021-04-29,estandar
+266,Ana Rodríguez,ana.rodriguez266@correo.example,44,Arequipa,PE,2020-11-16,plata
+267,Camila Pérez,camila.perez267@correo.example,18,Valparaíso,CL,2021-04-08,estandar
+268,Luis Ramírez,luis.ramirez268@correo.example,61,Valencia,ES,2022-09-30,estandar
+269,Camila López,camila.lopez269@correo.example,48,Córdoba,AR,2020-06-04,estandar
+270,Mateo Gómez,,51,Valparaíso,CL,2023-02-25,estandar
+271,Laura Sánchez,laura.sanchez271@correo.example,80,Arequipa,PE,2020-11-18,estandar
+272,Martín López,martin.lopez272@correo.example,,Guadalajara,MX,2022-07-07,estandar
+273,Isabella Rojas,isabella.rojas273@correo.example,56,Valparaíso,CL,2021-09-15,oro
+274,Andrés Moreno,andres.moreno274@correo.example,65,Valparaíso,CL,2023-09-25,plata
+275,Luis Sánchez,luis.sanchez275@correo.example,54,Córdoba,AR,2021-01-26,oro
+276,Isabella Rodríguez,isabella.rodriguez276@correo.example,35,Monterrey,MX,2023-01-27,estandar
+277,Carlos Flores,carlos.flores277@correo.example,47,Córdoba,AR,2023-09-25,plata
+278,Andrés Castro,andres.castro278@correo.example,68,Barcelona,ES,2024-08-22,estandar
+279,Carlos Martínez,carlos.martinez279@correo.example,48,Cali,CO,2024-08-04,estandar
+280,Luis Flores,,25,Córdoba,AR,2024-03-03,estandar
+281,Carlos Castro,carlos.castro281@correo.example,36,Barcelona,ES,2020-02-13,estandar
+282,Sofía Martínez,sofia.martinez282@correo.example,29,Valparaíso,CL,2024-03-28,estandar
+283,Mateo Vargas,mateo.vargas283@correo.example,37,Barcelona,ES,2023-10-23,estandar
+284,Santiago Rodríguez,santiago.rodriguez284@correo.example,42,Medellín,CO,2020-10-12,oro
+285,Daniela Ortiz,daniela.ortiz285@correo.example,57,Guadalajara,MX,2023-09-06,estandar
+286,Isabella Moreno,ISABELLA.MORENO286@CORREO.EXAMPLE,54,Monterrey,MX,2021-07-11,estandar
+287,Ana Sánchez,ana.sanchez287@correo.example,70,Barcelona,ES,2022-08-22,estandar
+288,Isabella Pérez,isabella.perez288@correo.example,,Guadalajara,MX,2024-02-13,estandar
+289,Tomás Ramírez,tomas.ramirez289@correo.example,28,Barcelona,ES,27/01/2023,plata
+290,Martín Vargas,martin.vargas290@correo.example,49,Córdoba,AR,2021-09-13,estandar
+291,Lucía Vargas,  lucia.vargas291@correo.example ,33,Monterrey,MX,17/05/2022,plata
+292,Camila Sánchez,camila.sanchez292@correo.example,21,Córdoba,AR,2023-05-02,oro
+293,María Díaz,maria.diaz293@correo.example,54,Valparaíso,CL,2021-06-01,estandar
+294,Laura López,laura.lopez294@correo.example,29,Valparaíso,CL,2023-09-14,estandar
+295,Carlos Ortiz,,37,Barcelona,ES,2023-02-04,plata
+296,Laura Gómez,laura.gomez296@correo.example,34,Arequipa,PE,2023-07-09,estandar
+297,Jorge Flores,jorge.flores297@correo.example,74,Cali,CO,2021-04-20,estandar
+298,Luis Torres,luis.torres298@correo.example,68,Ciudad de México,MX,2023-02-08,estandar
+299,Tomás Sánchez,tomas.sanchez299@correo.example,24,Arequipa,PE,2021-11-24,oro
+300,María García,maria.garcia300@correo.example,29,Córdoba,AR,2020-04-24,estandar
+301,Daniela Vargas,,57,Guadalajara,MX,21/12/2021,plata
+302,Daniela Vargas,daniela.vargas302@correo.example,62,Santiago,CL,2022-12-26,estandar
+303,Carlos Rodríguez,carlos.rodriguez303@correo.example,31,Ciudad de México,MX,30/09/2020,estandar
+304,Valentina Moreno,  valentina.moreno304@correo.example ,74,Valparaíso,CL,2021-04-28,plata
+305,Jorge Rodríguez,jorge.rodriguez305@correo.example,77,Madrid,ES,2024-10-19,estandar
+306,Paula López,paula.lopez306@correo.example,43,Buenos Aires,AR,2021-10-01,estandar
+307,María Pérez,maria.perez307@correo.example,75,Medellín,CO,07/07/2023,estandar
+308,Ana Flores,ana.flores308@correo.example,27,Buenos Aires,AR,2023-07-20,estandar
+309,Ana Moreno,ana.moreno309@correo.example,46,Barcelona,ES,2020-04-07,estandar
+310,Santiago Vargas,santiago.vargas310@correo.example,53,Madrid,ES,2023-03-20,estandar
+311,Isabella Pérez,isabella.perez311@correo.example,80,Cali,CO,2024-06-05,plata
+312,Andrés Gómez,  andres.gomez312@correo.example ,72,Santiago,CL,2024-06-07,estandar
+313,Carlos Rodríguez,carlos.rodriguez313@correo.example,36,Medellín,CO,2021-08-25,estandar
+314,Carlos Torres,carlos.torres314@correo.example,48,Ciudad de México,MX,2021-04-14,estandar
+315,Tomás Díaz,tomas.diaz315@correo.example,54,Valencia,ES,2022-07-11,plata
+316,Isabella López,isabella.lopez316@correo.example,39,Arequipa,PE,2021-10-26,estandar
+317,Carlos López,carlos.lopez317@correo.example,53,Cali,CO,2022-04-21,estandar
+318,Luis López,luis.lopez318@correo.example,45,Madrid,ES,2022-04-18,estandar
+319,Jorge López,jorge.lopez319@correo.example,40,Barcelona,ES,2024-12-01,estandar
+320,Valentina Martínez,valentina.martinez320@correo.example,70,Lima,PE,2020-04-20,estandar
+321,Andrés Ramírez,andres.ramirez321@correo.example,72,Monterrey,MX,2023-04-23,plata
+322,Laura García,,55,Santiago,CL,2024-08-07,estandar
+323,Diego García,diego.garcia323@correo.example,40,Buenos Aires,AR,2023-04-24,estandar
+324,Luis Martínez,luis.martinez324@correo.example,21,Lima,PE,2023-04-13,estandar
+325,Diego Rojas,diego.rojas325@correo.example,66,Arequipa,PE,2020-01-05,estandar
+326,Carlos Vargas,carlos.vargas326@correo.example,,Ciudad de México,MX,2022-08-28,estandar
+327,Camila Rojas,camila.rojas327@correo.example,24,Ciudad de México,MX,2024-04-05,estandar
+328,Daniela Flores,DANIELA.FLORES328@CORREO.EXAMPLE,63,Monterrey,MX,2020-01-25,estandar
+329,Sofía Moreno,sofia.moreno329@correo.example,75,Arequipa,PE,19/07/2020,estandar
+330,Daniela Pérez,daniela.perez330@correo.example,36,Monterrey,MX,2021-10-14,plata
+331,Luis Torres,luis.torres331@correo.example,30,Buenos Aires,AR,2024-01-02,estandar
+332,Ana García,ana.garcia332@correo.example,20,Valencia,ES,2020-11-13,estandar
+333,Paula Castro,paula.castro333@correo.example,72,Arequipa,PE,2021-02-26,plata
+334,Carlos Sánchez,carlos.sanchez334@correo.example,58,Guadalajara,MX,2023-05-19,plata
+335,Santiago Moreno,santiago.moreno335@correo.example,45,Arequipa,PE,2023-07-05,estandar
+336,Lucía López,LUCIA.LOPEZ336@CORREO.EXAMPLE,62,Barcelona,ES,2024-08-02,plata
+337,Camila Vargas,CAMILA.VARGAS337@CORREO.EXAMPLE,33,Madrid,ES,29/04/2020,oro
+338,Diego Vargas,diego.vargas338@correo.example,46,Córdoba,AR,2021-11-06,estandar
+339,Daniela Ortiz,daniela.ortiz339@correo.example,,Ciudad de México,MX,2021-07-08,estandar
+340,Sofía López,sofia.lopez340@correo.example,20,Buenos Aires,AR,2021-07-10,plata
+341,Luis Moreno,luis.moreno341@correo.example,19,Córdoba,AR,2020-11-08,oro
+342,Santiago Rodríguez,santiago.rodriguez342@correo.example,36,Guadalajara,MX,2024-10-30,plata
+343,Santiago Flores,santiago.flores343@correo.example,21,Barcelona,ES,2024-01-05,estandar
+344,Carlos Castro,carlos.castro344@correo.example,44,Valparaíso,CL,25/11/2021,oro
+345,Daniela Rodríguez,daniela.rodriguez345@correo.example,59,Guadalajara,MX,2023-07-21,estandar
+346,Paula Rojas,paula.rojas346@correo.example,39,Buenos Aires,AR,2021-01-26,estandar
+347,Lucía Moreno,lucia.moreno347@correo.example,31,Córdoba,AR,2022-01-13,estandar
+348,Luis Pérez,luis.perez348@correo.example,42,Monterrey,MX,2020-11-06,estandar
+349,Carlos Moreno,carlos.moreno349@correo.example,,Arequipa,PE,2022-09-22,estandar
+350,Martín López,martin.lopez350@correo.example,28,Lima,PE,2022-09-28,plata
+351,Camila Sánchez,camila.sanchez351@correo.example,63,Lima,PE,2022-11-16,estandar
+352,Isabella Sánchez,ISABELLA.SANCHEZ352@CORREO.EXAMPLE,55,Bogotá,CO,2021-11-28,plata
+353,Daniela Moreno,daniela.moreno353@correo.example,28,Buenos Aires,AR,2020-10-16,estandar
+354,Valentina Castro,valentina.castro354@correo.example,62,Cali,CO,2024-08-28,plata
+355,Martín Flores,martin.flores355@correo.example,44,Madrid,ES,2021-11-24,oro
+356,Luis Vargas,luis.vargas356@correo.example,50,Córdoba,AR,2023-02-01,estandar
+357,Lucía Gómez,lucia.gomez357@correo.example,69,Ciudad de México,MX,2023-02-15,estandar
+358,Laura Rojas,laura.rojas358@correo.example,67,Madrid,ES,2021-09-06,oro
+359,María Sánchez,maria.sanchez359@correo.example,69,Córdoba,AR,2021-09-24,estandar
+360,Daniela Rodríguez,daniela.rodriguez360@correo.example,40,Cali,CO,2020-08-29,estandar
+361,Paula Vargas,paula.vargas361@correo.example,53,Monterrey,MX,2023-12-22,estandar
+362,Ana Castro,ana.castro362@correo.example,24,Madrid,ES,2023-06-16,estandar
+363,Lucía Torres,,64,Lima,PE,2022-08-17,estandar
+364,Ana Pérez,  ana.perez364@correo.example ,,Córdoba,AR,25/02/2023,plata
+365,Diego Ramírez,diego.ramirez365@correo.example,23,Valencia,ES,02/03/2022,estandar
+366,Isabella Ortiz,isabella.ortiz366@correo.example,33,Lima,PE,2020-08-09,estandar
+367,Andrés García,andres.garcia367@correo.example,68,Ciudad de México,MX,2021-09-05,estandar
+368,Diego García,diego.garcia368@correo.example,18,Córdoba,AR,2021-11-18,estandar
+369,Luis Torres,luis.torres369@correo.example,25,Santiago,CL,2023-05-03,estandar
+370,Camila Moreno,camila.moreno370@correo.example,34,Arequipa,PE,2023-08-04,plata
+371,Luis Pérez,luis.perez371@correo.example,53,Valparaíso,CL,2023-02-13,oro
+372,Santiago Vargas,santiago.vargas372@correo.example,79,Arequipa,PE,2024-02-25,estandar
+373,Martín Martínez,martin.martinez373@correo.example,,Arequipa,PE,2021-11-30,estandar
+374,Camila Rojas,camila.rojas374@correo.example,23,Córdoba,AR,2021-09-19,estandar
+375,Valentina López,valentina.lopez375@correo.example,25,Ciudad de México,MX,2022-12-05,estandar
+376,Andrés Torres,andres.torres376@correo.example,,Santiago,CL,2023-06-28,plata
+377,Carlos Torres,carlos.torres377@correo.example,66,Lima,PE,2020-06-23,estandar
+378,Daniela Torres,daniela.torres378@correo.example,,Ciudad de México,MX,2023-12-22,plata
+379,Felipe Rodríguez,felipe.rodriguez379@correo.example,20,Santiago,CL,2021-04-11,plata
+380,Jorge Moreno,jorge.moreno380@correo.example,68,Bogotá,CO,2022-08-30,plata
+381,Jorge Rojas,jorge.rojas381@correo.example,68,Barcelona,ES,2022-05-08,estandar
+382,Felipe Rodríguez,felipe.rodriguez382@correo.example,,Buenos Aires,AR,2021-10-07,oro
+383,Martín Flores,martin.flores383@correo.example,78,Bogotá,CO,2023-06-22,estandar
+384,Carlos López,carlos.lopez384@correo.example,56,Ciudad de México,MX,2022-10-20,plata
+385,Mateo Moreno,mateo.moreno385@correo.example,60,Córdoba,AR,2022-09-20,estandar
+386,Carlos Torres,carlos.torres386@correo.example,71,Lima,PE,2023-01-31,estandar
+387,Jorge Sánchez,jorge.sanchez387@correo.example,46,Cali,CO,2024-12-03,plata
+388,Mateo Pérez,mateo.perez388@correo.example,22,Lima,PE,2021-08-26,estandar
+389,Felipe Pérez,felipe.perez389@correo.example,62,Valparaíso,CL,2020-04-06,estandar
+390,Mateo López,mateo.lopez390@correo.example,57,Ciudad de México,MX,2023-06-04,estandar
+391,Daniela Díaz,daniela.diaz391@correo.example,67,Valparaíso,CL,2022-10-22,plata
+392,Camila Torres,camila.torres392@correo.example,59,Lima,PE,28/05/2022,plata
+393,Jorge Sánchez,jorge.sanchez393@correo.example,18,Guadalajara,MX,2021-07-07,estandar
+394,Valentina Ramírez,valentina.ramirez394@correo.example,25,Monterrey,MX,2020-07-12,estandar
+395,Carlos Gómez,carlos.gomez395@correo.example,35,Arequipa,PE,2020-11-24,plata
+396,Camila Sánchez,camila.sanchez396@correo.example,58,Valencia,ES,2023-12-14,plata
+397,Paula Díaz,paula.diaz397@correo.example,71,Santiago,CL,2024-06-11,estandar
+398,Paula Gómez,paula.gomez398@correo.example,47,Monterrey,MX,2022-11-01,estandar
+399,Valentina Castro,valentina.castro399@correo.example,39,Valencia,ES,2021-04-10,estandar
+400,Tomás Flores,tomas.flores400@correo.example,37,Córdoba,AR,2022-06-23,estandar
+401,Sofía Díaz,sofia.diaz401@correo.example,78,Arequipa,PE,2020-02-26,estandar
+402,Diego Martínez,diego.martinez402@correo.example,58,Madrid,ES,01/01/2021,estandar
+403,Isabella Rodríguez,isabella.rodriguez403@correo.example,23,Córdoba,AR,2023-03-06,plata
+404,Valentina Rodríguez,valentina.rodriguez404@correo.example,77,Córdoba,AR,2023-06-17,estandar
+405,Lucía Castro,  lucia.castro405@correo.example ,68,Arequipa,PE,2022-10-12,plata
+406,Daniela Flores,daniela.flores406@correo.example,66,Arequipa,PE,2024-03-27,estandar
+407,María Díaz,maria.diaz407@correo.example,57,Guadalajara,MX,2020-08-09,plata
+408,Laura Moreno,laura.moreno408@correo.example,32,Bogotá,CO,2022-06-09,plata
+409,Isabella Torres,isabella.torres409@correo.example,42,Guadalajara,MX,2023-12-07,estandar
+410,Andrés Moreno,andres.moreno410@correo.example,72,Bogotá,CO,2020-01-17,oro
+411,Sofía López,sofia.lopez411@correo.example,72,Buenos Aires,AR,2024-08-27,estandar
+412,Felipe Díaz,felipe.diaz412@correo.example,30,Valencia,ES,2022-02-25,oro
+413,Isabella Ortiz,isabella.ortiz413@correo.example,71,Madrid,ES,2021-09-28,estandar
+414,Isabella Martínez,isabella.martinez414@correo.example,77,Monterrey,MX,21/11/2020,oro
+415,Laura Torres,laura.torres415@correo.example,40,Medellín,CO,2021-12-18,estandar
+416,Santiago Moreno,santiago.moreno416@correo.example,50,Santiago,CL,2021-04-21,estandar
+417,Sofía Díaz,sofia.diaz417@correo.example,77,Córdoba,AR,2024-01-13,estandar
+418,Mateo Ramírez,mateo.ramirez418@correo.example,29,Córdoba,AR,2021-07-28,plata
+419,Ana Díaz,ana.diaz419@correo.example,49,Bogotá,CO,2021-09-19,oro
+420,Mateo Moreno,mateo.moreno420@correo.example,22,Valencia,ES,2020-01-30,oro
+421,Isabella Pérez,,37,Valparaíso,CL,2021-02-15,plata
+422,María Castro,maria.castro422@correo.example,66,Santiago,CL,2020-06-19,plata
+423,Santiago Sánchez,santiago.sanchez423@correo.example,,Córdoba,AR,2021-01-12,estandar
+424,Carlos Flores,carlos.flores424@correo.example,26,Córdoba,AR,2022-08-30,estandar
+425,Diego Rojas,diego.rojas425@correo.example,67,Monterrey,MX,22/08/2020,plata
+426,Camila Vargas,,77,Medellín,CO,2023-01-03,plata
+427,Valentina Díaz,valentina.diaz427@correo.example,25,Barcelona,ES,2024-08-09,estandar
+428,Mateo Gómez,mateo.gomez428@correo.example,70,Córdoba,AR,2021-02-16,estandar
+429,Tomás Ramírez,tomas.ramirez429@correo.example,34,Madrid,ES,2022-02-22,estandar
+430,María Flores,maria.flores430@correo.example,22,Lima,PE,2022-12-04,oro
+431,Isabella Díaz,isabella.diaz431@correo.example,26,Valencia,ES,2023-10-03,plata
+432,Diego Gómez,diego.gomez432@correo.example,41,Córdoba,AR,2021-06-02,estandar
+433,Santiago Pérez,santiago.perez433@correo.example,30,Medellín,CO,2022-08-05,estandar
+434,Martín Gómez,MARTIN.GOMEZ434@CORREO.EXAMPLE,39,Santiago,CL,2023-06-08,estandar
+435,Camila López,camila.lopez435@correo.example,35,Córdoba,AR,2022-12-29,estandar
+436,Jorge Ramírez,jorge.ramirez436@correo.example,48,Ciudad de México,MX,2023-01-01,plata
+437,Tomás Sánchez,tomas.sanchez437@correo.example,72,Santiago,CL,2024-09-15,estandar
+438,Jorge Rodríguez,jorge.rodriguez438@correo.example,23,Medellín,CO,2023-06-01,estandar
+439,Paula Vargas,paula.vargas439@correo.example,,Bogotá,CO,2020-12-06,estandar
+440,Paula Vargas,paula.vargas440@correo.example,73,Arequipa,PE,2021-05-22,estandar
+441,Ana Rodríguez,ana.rodriguez441@correo.example,52,Barcelona,ES,2022-07-12,estandar
+442,Santiago Sánchez,santiago.sanchez442@correo.example,,Córdoba,AR,22/11/2024,estandar
+443,Paula Ortiz,paula.ortiz443@correo.example,44,Ciudad de México,MX,13/06/2021,plata
+444,Andrés Moreno,andres.moreno444@correo.example,18,Córdoba,AR,2021-06-19,estandar
+445,María Sánchez,MARIA.SANCHEZ445@CORREO.EXAMPLE,44,Buenos Aires,AR,2020-04-03,estandar
+446,Andrés Gómez,andres.gomez446@correo.example,61,Valparaíso,CL,22/04/2024,estandar
+447,Andrés Sánchez,andres.sanchez447@correo.example,55,Valparaíso,CL,2022-01-06,estandar
+448,Tomás Flores,tomas.flores448@correo.example,66,Barcelona,ES,2021-07-14,estandar
+449,Diego Rodríguez,diego.rodriguez449@correo.example,37,Madrid,ES,2021-01-20,estandar
+450,Valentina Castro,valentina.castro450@correo.example,40,Arequipa,PE,2022-06-23,estandar
+451,Andrés Ortiz,andres.ortiz451@correo.example,26,Guadalajara,MX,2024-06-09,estandar
+452,Martín Ramírez,martin.ramirez452@correo.example,35,Madrid,ES,2020-04-24,estandar
+453,Laura Moreno,LAURA.MORENO453@CORREO.EXAMPLE,74,Buenos Aires,AR,18/05/2024,estandar
+454,María Ramírez,maria.ramirez454@correo.example,54,Cali,CO,2022-04-16,estandar
+455,María Torres,maria.torres455@correo.example,75,Córdoba,AR,2020-12-02,estandar
+456,Valentina López,valentina.lopez456@correo.example,65,Santiago,CL,2021-03-16,estandar
+457,Santiago Ramírez,santiago.ramirez457@correo.example,27,Arequipa,PE,2024-03-09,plata
+458,Daniela Pérez,daniela.perez458@correo.example,75,Barcelona,ES,2021-12-11,estandar
+459,Jorge Castro,jorge.castro459@correo.example,24,Córdoba,AR,2024-02-18,estandar
+460,Isabella Rodríguez,isabella.rodriguez460@correo.example,29,Córdoba,AR,2023-05-17,oro
+461,Mateo López,MATEO.LOPEZ461@CORREO.EXAMPLE,48,Buenos Aires,AR,2023-07-06,estandar
+462,Paula Vargas,paula.vargas462@correo.example,27,Valencia,ES,2023-03-10,estandar
+463,Mateo López,mateo.lopez463@correo.example,,Barcelona,ES,2024-04-18,estandar
+464,Jorge Díaz,jorge.diaz464@correo.example,63,Arequipa,PE,2023-09-21,estandar
+465,Andrés Ramírez,andres.ramirez465@correo.example,72,Monterrey,MX,2023-12-25,plata
+466,Jorge Gómez,jorge.gomez466@correo.example,55,Guadalajara,MX,2022-10-14,estandar
+467,Isabella Vargas,isabella.vargas467@correo.example,67,Barcelona,ES,2022-07-26,estandar
+468,Daniela Gómez,daniela.gomez468@correo.example,19,Bogotá,CO,2022-11-24,plata
+469,Mateo Rodríguez,mateo.rodriguez469@correo.example,30,Guadalajara,MX,2023-04-21,estandar
+470,Felipe Rojas,felipe.rojas470@correo.example,70,Lima,PE,2022-01-12,estandar
+471,Paula Vargas,paula.vargas471@correo.example,23,Monterrey,MX,2022-02-07,plata
+472,Laura Martínez,laura.martinez472@correo.example,31,Madrid,ES,2023-12-10,estandar
+473,Andrés López,andres.lopez473@correo.example,52,Medellín,CO,2022-02-06,estandar
+474,Isabella López,ISABELLA.LOPEZ474@CORREO.EXAMPLE,30,Bogotá,CO,2022-03-02,plata
+475,Camila Flores,camila.flores475@correo.example,30,Bogotá,CO,2023-11-03,plata
+476,Andrés Gómez,andres.gomez476@correo.example,46,Córdoba,AR,2020-04-07,estandar
+477,Valentina García,valentina.garcia477@correo.example,53,Valparaíso,CL,2022-08-30,plata
+478,Lucía Sánchez,lucia.sanchez478@correo.example,43,Lima,PE,2021-04-27,estandar
+479,Valentina García,valentina.garcia479@correo.example,51,Córdoba,AR,2021-12-29,estandar
+480,Felipe Rodríguez,felipe.rodriguez480@correo.example,43,Valencia,ES,2022-06-18,plata
+481,Carlos Rodríguez,carlos.rodriguez481@correo.example,45,Cali,CO,2023-05-12,estandar
+482,Mateo Castro,mateo.castro482@correo.example,77,Barcelona,ES,2020-08-26,estandar
+483,Daniela Flores,daniela.flores483@correo.example,30,Valparaíso,CL,2022-03-07,oro
+484,Isabella Ortiz,isabella.ortiz484@correo.example,48,Buenos Aires,AR,30/08/2022,estandar
+485,Luis Ramírez,luis.ramirez485@correo.example,18,Santiago,CL,2020-05-10,estandar
+486,Martín Moreno,martin.moreno486@correo.example,79,Guadalajara,MX,2022-02-19,estandar
+487,Paula Flores,,55,Monterrey,MX,2020-12-12,oro
+488,Jorge Gómez,jorge.gomez488@correo.example,39,Santiago,CL,2020-07-19,estandar
+489,Luis Ramírez,luis.ramirez489@correo.example,76,Ciudad de México,MX,2022-03-05,estandar
+490,Ana Martínez,ana.martinez490@correo.example,79,Madrid,ES,2023-11-21,plata
+491,Santiago Vargas,santiago.vargas491@correo.example,,Monterrey,MX,2023-02-22,estandar
+492,Lucía López,lucia.lopez492@correo.example,69,Cali,CO,2020-10-30,plata
+493,Camila Pérez,camila.perez493@correo.example,55,Valencia,ES,2020-08-06,estandar
+494,Luis Moreno,luis.moreno494@correo.example,44,Guadalajara,MX,10/10/2020,estandar
+495,Mateo Pérez,mateo.perez495@correo.example,43,Barcelona,ES,2020-03-15,plata
+496,María Flores,maria.flores496@correo.example,24,Santiago,CL,2022-02-09,plata
+497,Mateo López,mateo.lopez497@correo.example,34,Guadalajara,MX,2022-02-12,estandar
+498,Andrés Díaz,andres.diaz498@correo.example,54,Lima,PE,2023-05-24,plata
+499,Felipe Ortiz,felipe.ortiz499@correo.example,21,Valparaíso,CL,2020-09-18,estandar
+500,Camila Díaz,camila.diaz500@correo.example,25,Buenos Aires,AR,2021-06-29,estandar
+12,Sofía Díaz,sofia.diaz12@correo.example,66,Cali,CO,2024-03-19,estandar
+57,Luis Díaz,luis.diaz57@correo.example,67,Madrid,ES,2024-10-10,plata
+230,Andrés Torres,andres.torres230@correo.example,45,Bogotá,CO,2024-08-31,estandar
+341,Luis Moreno,luis.moreno341@correo.example,19,Córdoba,AR,2020-11-08,oro
+499,Felipe Ortiz,felipe.ortiz499@correo.example,21,Valparaíso,CL,2020-09-18,estandar

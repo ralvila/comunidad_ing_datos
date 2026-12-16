@@ -1,0 +1,5 @@
+TIENDADATOS S.A.S.
+Factura N.º F-00001
+Pedido: 100037
+Total: 122.15 USD
+Gracias por su compra.
