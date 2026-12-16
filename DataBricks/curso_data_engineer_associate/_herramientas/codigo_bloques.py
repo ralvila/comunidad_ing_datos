@@ -441,3 +441,187 @@ for t in [PB, PS, CDB, CS, GV, GS]:
     spark.sql(f"DROP TABLE IF EXISTS {t}")
 print("✅ Preparación lista | ENTRADA =", ENTRADA)
 '''
+
+PREP_B14 = '''
+# 🧰 Preparación del Bloque 14: carpetas de llegada, código del pipeline y utilidades para ejecutarlo
+import shutil
+import time
+from pathlib import Path
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ESQUEMA_PEDIDOS = ("id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT, "
+                   "estado STRING, metodo_pago STRING, descuento DOUBLE, "
+                   "items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>")
+ESQUEMA_CDC = ("id_cliente BIGINT, nombre STRING, email STRING, ciudad STRING, operacion STRING, "
+               "secuencia BIGINT, fecha_cambio TIMESTAMP")
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/{PREFIJO}"
+ENTRADA = f"{RUTA_SALIDA}/entrada"            # aquí "llegan" los archivos (subcarpetas pedidos/ y cdc/)
+NOMBRE_PIPELINE = f"curso_de_{PREFIJO}"
+TABLAS = ["pedidos_bronce", "clientes_cdc_bronce", "pedidos_plata", "clientes_scd1", "clientes_scd2",
+          "oro_ventas_diarias", "oro_clientes_ciudad"]
+T = {n: tabla(f"{PREFIJO}_{n}") for n in TABLAS}   # T["pedidos_plata"] -> nombre completo de la tabla
+
+
+def llegan_archivos(origen, patron):
+    """Copia a ENTRADA/<pedidos|cdc> los archivos de la landing que cumplen el patrón."""
+    carpeta = {"pedidos": "pedidos", "clientes_cdc": "cdc"}[origen]
+    nuevos = sorted(Path(f"{RUTA_LANDING}/{origen}").glob(patron))
+    for f in nuevos:
+        shutil.copy(f, f"{ENTRADA}/{carpeta}/{f.name}")
+    return [f.name for f in nuevos]
+
+
+def codigo_pipeline():
+    """Código SQL del pipeline declarativo (lo que escribirías en el editor de pipelines)."""
+    p = PREFIJO
+    return f"""
+-- Bronce: ingesta incremental de archivos (streaming tables)
+CREATE OR REFRESH STREAMING TABLE {p}_pedidos_bronce
+COMMENT 'Pedidos crudos tal como llegan'
+AS SELECT *, _metadata.file_name AS _archivo
+FROM STREAM read_files('{ENTRADA}/pedidos', format => 'json', schema => '{ESQUEMA_PEDIDOS}');
+
+CREATE OR REFRESH STREAMING TABLE {p}_clientes_cdc_bronce
+COMMENT 'Cambios CDC de clientes tal como llegan'
+AS SELECT *, _metadata.file_name AS _archivo
+FROM STREAM read_files('{ENTRADA}/cdc', format => 'csv', header => true, schema => '{ESQUEMA_CDC}');
+
+-- Plata: pedidos limpios y sin duplicados, con expectativas (vista materializada)
+CREATE OR REFRESH MATERIALIZED VIEW {p}_pedidos_plata (
+  CONSTRAINT cliente_informado EXPECT (id_cliente IS NOT NULL) ON VIOLATION DROP ROW,
+  CONSTRAINT total_positivo EXPECT (total > 0)
+)
+COMMENT 'Pedidos limpios: sin duplicados y con cliente'
+AS SELECT DISTINCT id_pedido, to_date(fecha_hora) AS fecha, id_cliente, lower(trim(canal)) AS canal,
+          estado, metodo_pago,
+          round(aggregate(filter(items, x -> x.cantidad > 0), 0D,
+                          (acc, x) -> acc + x.cantidad * x.precio_unitario) * (1 - descuento), 2) AS total
+FROM {p}_pedidos_bronce;
+
+-- Plata: clientes con AUTO CDC, como SCD tipo 1 y como SCD tipo 2
+CREATE OR REFRESH STREAMING TABLE {p}_clientes_scd1;
+CREATE FLOW {p}_flujo_scd1 AS AUTO CDC INTO {p}_clientes_scd1
+FROM STREAM({p}_clientes_cdc_bronce)
+KEYS (id_cliente)
+APPLY AS DELETE WHEN operacion = 'DELETE'
+SEQUENCE BY secuencia
+COLUMNS * EXCEPT (operacion, _archivo)
+STORED AS SCD TYPE 1;
+
+CREATE OR REFRESH STREAMING TABLE {p}_clientes_scd2;
+CREATE FLOW {p}_flujo_scd2 AS AUTO CDC INTO {p}_clientes_scd2
+FROM STREAM({p}_clientes_cdc_bronce)
+KEYS (id_cliente)
+APPLY AS DELETE WHEN operacion = 'DELETE'
+SEQUENCE BY secuencia
+COLUMNS * EXCEPT (operacion, _archivo)
+STORED AS SCD TYPE 2;
+
+-- Oro: agregados (vistas materializadas)
+CREATE OR REFRESH MATERIALIZED VIEW {p}_oro_ventas_diarias
+COMMENT 'Ventas completadas por día y canal'
+AS SELECT fecha, canal, count(*) AS pedidos, round(sum(total), 2) AS ventas
+FROM {p}_pedidos_plata WHERE estado = 'completado' GROUP BY ALL;
+
+CREATE OR REFRESH MATERIALIZED VIEW {p}_oro_clientes_ciudad
+COMMENT 'Clientes vigentes con cambios CDC por ciudad'
+AS SELECT ciudad, count(*) AS clientes FROM {p}_clientes_scd1 GROUP BY ciudad;
+"""
+
+
+def _emular_pipeline():
+    """Solo en local: calcula con Spark las mismas tablas que produce el pipeline (que solo corre en Databricks)."""
+    def escribir(df, n):
+        df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T[n])
+    pb = (spark.read.schema(ESQUEMA_PEDIDOS).json(f"{ENTRADA}/pedidos")
+          .withColumn("_archivo", F.col("_metadata.file_name")))
+    cdc = (spark.read.schema(ESQUEMA_CDC).option("header", True).csv(f"{ENTRADA}/cdc")
+           .withColumn("_archivo", F.col("_metadata.file_name")))
+    escribir(pb, "pedidos_bronce")
+    escribir(cdc, "clientes_cdc_bronce")
+    total = F.round(F.aggregate(F.filter("items", lambda x: x["cantidad"] > 0), F.lit(0.0),
+                                lambda a, x: a + x["cantidad"] * x["precio_unitario"]) * (1 - F.col("descuento")), 2)
+    plata = (pb.select("id_pedido", F.to_date("fecha_hora").alias("fecha"), "id_cliente",
+                       F.lower(F.trim("canal")).alias("canal"), "estado", "metodo_pago", total.alias("total"))
+             .distinct().filter("id_cliente IS NOT NULL"))
+    escribir(plata, "pedidos_plata")
+    columnas = ["id_cliente", "nombre", "email", "ciudad", "secuencia", "fecha_cambio"]
+    ultimo = Window.partitionBy("id_cliente").orderBy(F.desc("secuencia"))
+    scd1 = (cdc.withColumn("rn", F.row_number().over(ultimo)).filter("rn = 1 AND operacion <> 'DELETE'")
+            .select(*columnas))
+    escribir(scd1, "clientes_scd1")
+    orden = Window.partitionBy("id_cliente").orderBy("secuencia")
+    scd2 = (cdc.withColumn("__END_AT", F.lead("secuencia").over(orden)).filter("operacion <> 'DELETE'")
+            .select(*columnas, F.col("secuencia").alias("__START_AT"), "__END_AT"))
+    escribir(scd2, "clientes_scd2")
+    escribir(spark.sql(f"""SELECT fecha, canal, count(*) AS pedidos, round(sum(total), 2) AS ventas
+                           FROM {T['pedidos_plata']} WHERE estado = 'completado' GROUP BY ALL"""),
+             "oro_ventas_diarias")
+    escribir(spark.sql(f"SELECT ciudad, count(*) AS clientes FROM {T['clientes_scd1']} GROUP BY ciudad"),
+             "oro_clientes_ciudad")
+    return {"estado": "COMPLETED (emulación local)"}
+
+
+def ejecutar_pipeline(full_refresh=False):
+    """Crea (si no existe) y ejecuta el pipeline; espera a que termine. En local lo emula."""
+    global ID_PIPELINE
+    if not EN_DATABRICKS:
+        return _emular_pipeline()
+    import io
+    from databricks.sdk import WorkspaceClient
+    from databricks.sdk.service.pipelines import FileLibrary, PipelineLibrary
+    from databricks.sdk.service.workspace import ImportFormat
+    w = WorkspaceClient()
+    carpeta = f"/Workspace/Users/{w.current_user.me().user_name}/curso_de_pipelines/{PREFIJO}"
+    w.workspace.mkdirs(carpeta)
+    archivo = f"{carpeta}/transformaciones.sql"
+    w.workspace.upload(archivo, io.BytesIO(codigo_pipeline().encode()), format=ImportFormat.RAW, overwrite=True)
+    existentes = [p for p in w.pipelines.list_pipelines(filter=f"name LIKE '{NOMBRE_PIPELINE}'")]
+    if existentes:
+        ID_PIPELINE = existentes[0].pipeline_id
+    else:
+        ID_PIPELINE = w.pipelines.create(
+            name=NOMBRE_PIPELINE, catalog=CATALOGO, schema=ESQUEMA, serverless=True, development=True,
+            continuous=False, libraries=[PipelineLibrary(file=FileLibrary(path=archivo))]).pipeline_id
+    id_update = w.pipelines.start_update(ID_PIPELINE, full_refresh=full_refresh).update_id
+    print(f"▶️ Pipeline {NOMBRE_PIPELINE} ({ID_PIPELINE}) | actualización {id_update}")
+    inicio = time.time()
+    while True:
+        estado = w.pipelines.get_update(ID_PIPELINE, id_update).update.state.value
+        if estado in ("COMPLETED", "FAILED", "CANCELED"):
+            break
+        time.sleep(15)
+    print(f"⏹️ {estado} en {time.time() - inicio:.0f} s")
+    if estado != "COMPLETED":
+        for e in w.pipelines.list_pipeline_events(ID_PIPELINE, filter="level='ERROR'", max_results=5):
+            print("❌", e.message)
+        raise RuntimeError(f"La actualización del pipeline terminó en {estado}")
+    return {"estado": estado, "id_pipeline": ID_PIPELINE, "id_update": id_update}
+
+
+def borrar_pipeline():
+    """Borra el pipeline (y con él sus tablas) y la carpeta de trabajo."""
+    if EN_DATABRICKS:
+        from databricks.sdk import WorkspaceClient
+        w = WorkspaceClient()
+        for p in w.pipelines.list_pipelines(filter=f"name LIKE '{NOMBRE_PIPELINE}'"):
+            w.pipelines.delete(p.pipeline_id)
+        for _ in range(24):   # el borrado de las tablas del pipeline puede tardar unos segundos
+            if not any(spark.catalog.tableExists(t) for t in T.values()):
+                break
+            time.sleep(5)
+    for t in T.values():
+        try:
+            spark.sql(f"DROP TABLE IF EXISTS {t}")
+        except Exception:
+            pass
+    shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+
+
+ID_PIPELINE = None
+borrar_pipeline()
+for sub in ["pedidos", "cdc"]:
+    Path(f"{ENTRADA}/{sub}").mkdir(parents=True, exist_ok=True)
+print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
+'''
