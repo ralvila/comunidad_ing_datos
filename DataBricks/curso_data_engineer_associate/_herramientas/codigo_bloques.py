@@ -1437,3 +1437,205 @@ spark.createDataFrame(
 print(f"✅ Esquema {ESQ_COMPLETO} creado | vista temporal clientes_origen (5 filas) | "
       f"tablas externas: {'sí (carpeta local)' if EXTERNAS_DISPONIBLES else 'no en Free Edition'}")
 '''
+
+PREP_B23 = r'''
+# 🧰 Preparación del Bloque 23: un simulador del modelo de permisos de Unity Catalog
+# (para practicar con varios usuarios y grupos, que en Free Edition no tienes). Acepta SQL real de GRANT/REVOKE.
+import re
+
+PRIVILEGIOS_POR_TIPO = {
+    "CATALOG": {"USE CATALOG", "USE SCHEMA", "BROWSE", "CREATE SCHEMA", "CREATE TABLE", "CREATE VOLUME",
+                "CREATE FUNCTION", "SELECT", "MODIFY", "READ VOLUME", "WRITE VOLUME", "EXECUTE", "APPLY TAG",
+                "MANAGE", "ALL PRIVILEGES"},
+    "SCHEMA": {"USE SCHEMA", "CREATE TABLE", "CREATE VOLUME", "CREATE FUNCTION", "SELECT", "MODIFY",
+               "READ VOLUME", "WRITE VOLUME", "EXECUTE", "APPLY TAG", "MANAGE", "ALL PRIVILEGES"},
+    "TABLE": {"SELECT", "MODIFY", "APPLY TAG", "MANAGE", "ALL PRIVILEGES"},
+    "VIEW": {"SELECT", "APPLY TAG", "MANAGE", "ALL PRIVILEGES"},
+    "VOLUME": {"READ VOLUME", "WRITE VOLUME", "APPLY TAG", "MANAGE", "ALL PRIVILEGES"},
+    "FUNCTION": {"EXECUTE", "APPLY TAG", "MANAGE", "ALL PRIVILEGES"},
+}
+
+
+class SimuladorUC:
+    """Modelo simplificado de permisos de Unity Catalog:
+    * herencia: lo concedido en un catálogo o esquema vale para todo lo que contiene (actual y futuro);
+    * para tocar un objeto hacen falta USE CATALOG y USE SCHEMA en sus padres, además del privilegio;
+    * el dueño tiene todos los privilegios sobre su objeto y puede gestionar sus permisos;
+    * ALL PRIVILEGES incluye todo menos MANAGE; MANAGE permite gestionar permisos, dueño, renombrar y borrar;
+    * DENY solo existe en el catálogo heredado hive_metastore (permisos antiguos de tablas) y gana a GRANT."""
+
+    def __init__(self):
+        self.objetos = {}       # nombre → {"tipo": ..., "dueno": ...}
+        self.grupos = {"account users": set()}
+        self.permisos = set()   # (principal, privilegio, objeto)
+        self.denegados = set()  # (principal, privilegio, objeto) solo hive_metastore
+
+    # --- Estructura -------------------------------------------------------------------------------------------
+    def crear(self, tipo, nombre, dueno):
+        tipo, nombre = tipo.upper(), nombre.lower()
+        partes = nombre.split(".")
+        esperado = {"CATALOG": 1, "SCHEMA": 2}.get(tipo, 3)
+        if len(partes) != esperado:
+            raise ValueError(f"{tipo} necesita un nombre de {esperado} partes: {nombre}")
+        if len(partes) > 1 and ".".join(partes[:-1]) not in self.objetos:
+            raise ValueError(f"No existe el padre de {nombre}")
+        self.objetos[nombre] = {"tipo": tipo, "dueno": dueno}
+        self._usuario(dueno)
+        return self
+
+    def grupo(self, nombre, miembros):
+        self.grupos.setdefault(nombre, set()).update(miembros)
+        for m in miembros:
+            self._usuario(m)
+        return self
+
+    def _usuario(self, p):
+        if p not in self.grupos and "@" in p:
+            self.grupos["account users"].add(p)
+
+    def identidades(self, principal):
+        """El principal y todos los grupos a los que pertenece (también grupos dentro de grupos)."""
+        res, cambio = {principal}, True
+        while cambio:
+            cambio = False
+            for g, miembros in self.grupos.items():
+                if g not in res and res & miembros:
+                    res.add(g)
+                    cambio = True
+        return res
+
+    @staticmethod
+    def ancestros(nombre):
+        partes = nombre.split(".")
+        return [".".join(partes[:i]) for i in range(len(partes), 0, -1)]   # el objeto, su esquema, su catálogo
+
+    # --- SQL ----------------------------------------------------------------------------------------------------
+    def sql(self, sentencia):
+        s = " ".join(sentencia.strip().rstrip(";").split())
+        m = re.match(r"(?i)^(GRANT|REVOKE|DENY)\s+(.+?)\s+ON\s+(CATALOG|SCHEMA|TABLE|VIEW|VOLUME|FUNCTION)\s+"
+                     r"(\S+)\s+(TO|FROM)\s+(.+)$", s)
+        if m:
+            accion, privs, tipo, objeto, _, quienes = m.groups()
+            objeto = objeto.strip("`").lower()
+            tipo = tipo.upper()
+            if objeto not in self.objetos:
+                raise ValueError(f"[TABLE_OR_VIEW_NOT_FOUND] No existe {objeto}")
+            privs = [p.strip().upper() for p in privs.split(",")]
+            invalidos = [p for p in privs if p not in PRIVILEGIOS_POR_TIPO[self.objetos[objeto]["tipo"]]]
+            if invalidos:
+                raise ValueError(f"[INVALID_PRIVILEGE] {invalidos} no se aplica a {self.objetos[objeto]['tipo']}")
+            principales = [p.strip().strip("`") for p in quienes.split(",")]
+            if accion.upper() == "DENY" and not objeto.startswith("hive_metastore"):
+                raise ValueError("[DENY_NOT_SUPPORTED] DENY no existe en Unity Catalog (solo en hive_metastore)")
+            for p in principales:
+                for pr in privs:
+                    t = (p, pr, objeto)
+                    if accion.upper() == "GRANT":
+                        self.permisos.add(t)
+                    elif accion.upper() == "DENY":
+                        self.denegados.add(t)
+                    else:                       # REVOKE quita el GRANT y también el DENY
+                        self.permisos.discard(t)
+                        self.denegados.discard(t)
+            return f"OK: {accion.upper()} {', '.join(privs)} ON {tipo} {objeto}"
+        m = re.match(r"(?i)^ALTER\s+(CATALOG|SCHEMA|TABLE|VIEW|VOLUME|FUNCTION)\s+(\S+)\s+OWNER\s+TO\s+(.+)$", s)
+        if m:
+            objeto = m.group(2).strip("`").lower()
+            self.objetos[objeto]["dueno"] = m.group(3).strip().strip("`")
+            return f"OK: nuevo dueño de {objeto}"
+        raise ValueError(f"Sentencia no reconocida por el simulador: {sentencia}")
+
+    # --- Comprobaciones -----------------------------------------------------------------------------------------
+    def _tiene(self, ids, privilegio, nombre, heredado=True):
+        """¿Alguna identidad tiene el privilegio en el objeto (o, si heredado, en un ancestro)?"""
+        lugares = self.ancestros(nombre) if heredado else [nombre]
+        for o in lugares:
+            if self.objetos[o]["dueno"] in ids and o == nombre and privilegio != "MANAGE":
+                return f"dueño de {o}"
+            for i in ids:
+                if (i, privilegio, o) in self.permisos:
+                    return f"{privilegio} en {o} (a {i})"
+                if privilegio != "MANAGE" and (i, "ALL PRIVILEGES", o) in self.permisos:
+                    return f"ALL PRIVILEGES en {o} (a {i})"
+        return None
+
+    def _denegado(self, ids, privilegio, nombre):
+        for o in self.ancestros(nombre):
+            for i in ids:
+                if (i, privilegio, o) in self.denegados or (i, "ALL PRIVILEGES", o) in self.denegados:
+                    return f"DENY {privilegio} en {o} (a {i})"
+        return None
+
+    def puede(self, principal, accion, objeto):
+        """accion: SELECT, MODIFY, READ VOLUME, WRITE VOLUME, EXECUTE, CREATE TABLE/VOLUME/FUNCTION (sobre un
+        esquema), CREATE SCHEMA (sobre un catálogo), MANAGE (gestionar permisos) o BROWSE (ver metadatos).
+        Devuelve (True/False, motivo)."""
+        objeto, accion = objeto.lower(), accion.upper()
+        if objeto not in self.objetos:
+            return False, f"no existe {objeto}"
+        ids = self.identidades(principal)
+        partes = objeto.split(".")
+        catalogo, esquema = partes[0], ".".join(partes[:2]) if len(partes) > 1 else None
+        if accion == "MANAGE":
+            for o in self.ancestros(objeto):
+                if self.objetos[o]["dueno"] in ids:
+                    return True, f"dueño de {o}"
+            r = self._tiene(ids, "MANAGE", objeto)
+            return (True, r) if r else (False, "no es dueño ni tiene MANAGE")
+        if accion == "BROWSE":
+            r = self._tiene(ids, "BROWSE", catalogo)
+            if r:
+                return True, r
+        d = self._denegado(ids, accion, objeto)
+        if d:
+            return False, d
+        if self.objetos[catalogo]["dueno"] not in ids and not self._tiene(ids, "USE CATALOG", catalogo):
+            return False, f"falta USE CATALOG en {catalogo}"
+        if esquema and objeto != catalogo and self.objetos[esquema]["dueno"] not in ids \
+                and not self._tiene(ids, "USE SCHEMA", esquema):
+            return False, f"falta USE SCHEMA en {esquema}"
+        if accion == "BROWSE":   # con USE CATALOG/SCHEMA y cualquier privilegio sobre el objeto se ven sus metadatos
+            privs = PRIVILEGIOS_POR_TIPO[self.objetos[objeto]["tipo"]] - {"MANAGE"}
+            r = next((x for x in (self._tiene(ids, p, objeto) for p in privs) if x), None)
+            return (True, r) if r else (False, "sin BROWSE ni privilegios sobre el objeto")
+        r = self._tiene(ids, accion, objeto)
+        return (True, r) if r else (False, f"falta {accion} en {objeto} (ni heredado)")
+
+    def show_grants(self, objeto):
+        """Como SHOW GRANTS ON <objeto>: permisos del objeto y los heredados de sus padres."""
+        objeto = objeto.lower()
+        filas = [(p, pr, self.objetos[o]["tipo"], o) for o in self.ancestros(objeto)
+                 for (p, pr, oo) in sorted(self.permisos) if oo == o]
+        return filas
+
+    def explicar(self, principal, accion, objeto):
+        ok, motivo = self.puede(principal, accion, objeto)
+        print(f"{'✅' if ok else '❌'} {principal} · {accion} · {objeto} → {motivo}")
+        return ok
+
+
+def escenario_ventas():
+    """Escenario de ejemplo: catálogo ventas con bronce/plata/oro, un volumen, una función y una vista."""
+    uc = SimuladorUC()
+    uc.crear("CATALOG", "ventas", "admin_datos")
+    for e in ("bronce", "plata", "oro"):
+        uc.crear("SCHEMA", f"ventas.{e}", "admin_datos")
+    uc.crear("TABLE", "ventas.bronce.pedidos_raw", "ingenieria")
+    uc.crear("TABLE", "ventas.plata.pedidos", "ingenieria")
+    uc.crear("TABLE", "ventas.plata.clientes", "ingenieria")
+    uc.crear("VIEW", "ventas.oro.ventas_diarias", "ingenieria")
+    uc.crear("VOLUME", "ventas.bronce.llegadas", "ingenieria")
+    uc.crear("FUNCTION", "ventas.plata.normalizar_ciudad", "ingenieria")
+    uc.crear("CATALOG", "hive_metastore", "admin_workspace")        # catálogo heredado (permisos antiguos)
+    uc.crear("SCHEMA", "hive_metastore.default", "admin_workspace")
+    uc.crear("TABLE", "hive_metastore.default.ventas_antiguas", "admin_workspace")
+    uc.grupo("ingenieria", ["ana@empresa.example", "luis@empresa.example"])
+    uc.grupo("analistas", ["marta@empresa.example", "jorge@empresa.example"])
+    uc.grupo("finanzas", ["sofia@empresa.example"])
+    uc.grupo("analistas_senior", ["jorge@empresa.example"])
+    uc.grupos["analistas"].add("analistas_senior")   # grupo dentro de grupo
+    return uc
+
+
+print("✅ Simulador listo: SimuladorUC(), escenario_ventas(); métodos sql(), puede(), explicar(), show_grants()")
+'''
