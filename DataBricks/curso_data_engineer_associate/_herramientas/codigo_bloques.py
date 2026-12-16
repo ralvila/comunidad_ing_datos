@@ -1639,3 +1639,213 @@ def escenario_ventas():
 
 print("✅ Simulador listo: SimuladorUC(), escenario_ventas(); métodos sql(), puede(), explicar(), show_grants()")
 '''
+
+PREP_B24 = r'''
+# 🧰 Preparación del Bloque 24: datos con información personal y un simulador de filtros de filas, máscaras y ABAC
+import re
+from pyspark.sql import functions as F
+
+CLIENTES = tabla(f"{PREFIJO}_clientes")
+VENTAS = tabla(f"{PREFIJO}_ventas")
+LINAJE = tabla(f"{PREFIJO}_table_lineage")      # como system.access.table_lineage (simplificada)
+AUDITORIA = tabla(f"{PREFIJO}_audit")           # como system.access.audit (simplificada)
+
+spark.createDataFrame([
+    (1, "Ana Pérez", "ana.perez@correo.example", "3001112233", "CO", "oro"),
+    (2, "Luis Gómez", "luis.gomez@correo.example", "3002223344", "CO", "plata"),
+    (3, "Marta Ruiz", "marta.ruiz@correo.example", "5512345678", "MX", "oro"),
+    (4, "Jorge Díaz", "jorge.diaz@correo.example", "5598765432", "MX", "bronce"),
+    (5, "Sofía León", "sofia.leon@correo.example", "987654321", "PE", "plata"),
+    (6, "Pablo Soto", "pablo.soto@correo.example", "912345678", "PE", "oro"),
+    (7, "Lucía Vega", "lucia.vega@correo.example", "3105556677", "CO", "bronce"),
+], "id BIGINT, nombre STRING, email STRING, telefono STRING, pais STRING, segmento STRING") \
+    .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(CLIENTES)
+spark.createDataFrame([(i, (i % 7) + 1, ["CO", "MX", "PE"][i % 3], float(100 + (i * 37) % 900))
+                       for i in range(1, 31)], "id BIGINT, id_cliente BIGINT, pais STRING, monto DOUBLE") \
+    .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(VENTAS)
+
+# Linaje y auditoría simulados (en Databricks: system.access.table_lineage y system.access.audit)
+spark.createDataFrame([
+    ("ventas.bronce.pedidos_raw", "ventas.plata.pedidos", "JOB"),
+    ("ventas.bronce.clientes_raw", "ventas.plata.clientes", "JOB"),
+    ("ventas.plata.pedidos", "ventas.oro.ventas_diarias", "PIPELINE"),
+    ("ventas.plata.clientes", "ventas.oro.ventas_diarias", "PIPELINE"),
+    ("ventas.plata.productos", "ventas.oro.margen", "NOTEBOOK"),
+    ("ventas.plata.pedidos", "ventas.oro.margen", "NOTEBOOK"),
+    ("ventas.oro.ventas_diarias", "ventas.oro.resumen_ejecutivo", "DASHBOARD"),
+    ("ventas.oro.margen", "ventas.oro.resumen_ejecutivo", "DASHBOARD"),
+    ("ventas.oro.resumen_ejecutivo", None, "DASHBOARD"),
+], "source_table_full_name STRING, target_table_full_name STRING, entity_type STRING") \
+    .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(LINAJE)
+_eventos = []
+for i in range(60):
+    usuario = ["marta", "jorge", "ana", "sofia", "pablo"][i % 5] + "@empresa.example"
+    tabla_ = ["ventas.plata.clientes", "ventas.oro.ventas_diarias", "ventas.plata.pedidos"][i % 3]
+    accion = ["getTable", "commandSubmit", "getTable", "updatePermissions"][i % 4]
+    codigo = 403 if (usuario.startswith("pablo") and tabla_.endswith("clientes")) or i % 17 == 0 else 200
+    _eventos.append((f"2025-04-{1 + i % 28:02d} {8 + i % 10:02d}:00:00", usuario, "unityCatalog", accion,
+                     tabla_, codigo))
+(spark.createDataFrame(_eventos, "t STRING, email STRING, service_name STRING, action_name STRING, "
+                                 "full_name_arg STRING, status_code INT")
+ .select(F.to_timestamp("t").alias("event_time"), F.struct(F.col("email")).alias("user_identity"),
+         "service_name", "action_name", F.create_map(F.lit("full_name_arg"), F.col("full_name_arg"))
+         .alias("request_params"), F.struct(F.col("status_code")).alias("response"))
+ .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(AUDITORIA))
+
+
+class SeguridadFina:
+    """Simulador de seguridad fina de Unity Catalog. Acepta SQL real de:
+    CREATE FUNCTION, ALTER TABLE ... SET/DROP ROW FILTER, ALTER COLUMN ... SET/DROP MASK, SET TAGS,
+    CREATE/DROP POLICY (ABAC). consultar(tabla, usuario) devuelve lo que vería ese usuario.
+    Dentro de las funciones, is_account_group_member('g') e is_member('g') se evalúan según los grupos del
+    simulador y current_user() devuelve el usuario que consulta."""
+
+    def __init__(self, tablas, grupos):
+        self.tablas = dict(tablas)          # nombre lógico (esquema.tabla) → tabla real
+        self.grupos = grupos                # usuario → conjunto de grupos
+        self.funciones, self.filtros, self.mascaras = {}, {}, {}
+        self.tags_tabla, self.tags_col, self.politicas = {}, {}, {}
+
+    # --- SQL ----------------------------------------------------------------------------------------------------
+    def sql(self, sentencia):
+        s = " ".join(sentencia.strip().rstrip(";").split())
+        m = re.match(r"(?i)^CREATE (?:OR REPLACE )?FUNCTION (\S+?)\s*\((.*?)\) RETURNS \S+ RETURN (.+)$", s)
+        if m:
+            params = [p.split()[0] for p in m.group(2).split(",") if p.strip()]
+            self.funciones[m.group(1).lower()] = (params, m.group(3))
+            return f"OK: función {m.group(1)}"
+        m = re.match(r"(?i)^ALTER TABLE (\S+) SET ROW FILTER (\S+) ON \((.*?)\)$", s)
+        if m:
+            self._tabla(m.group(1))
+            self.filtros[m.group(1).lower()] = (m.group(2).lower(), self._lista(m.group(3)))
+            return "OK: filtro de filas"
+        m = re.match(r"(?i)^ALTER TABLE (\S+) DROP ROW FILTER$", s)
+        if m:
+            self.filtros.pop(m.group(1).lower(), None)
+            return "OK: filtro quitado"
+        m = re.match(r"(?i)^ALTER TABLE (\S+) ALTER COLUMN (\S+) SET MASK (\S+)(?: USING COLUMNS \((.*?)\))?$", s)
+        if m:
+            self._tabla(m.group(1))
+            self.mascaras[(m.group(1).lower(), m.group(2).lower())] = (m.group(3).lower(), self._lista(m.group(4)))
+            return "OK: máscara"
+        m = re.match(r"(?i)^ALTER TABLE (\S+) ALTER COLUMN (\S+) DROP MASK$", s)
+        if m:
+            self.mascaras.pop((m.group(1).lower(), m.group(2).lower()), None)
+            return "OK: máscara quitada"
+        m = re.match(r"(?i)^ALTER TABLE (\S+) (?:ALTER COLUMN (\S+) )?SET TAGS \((.*)\)$", s)
+        if m:
+            t = m.group(1).lower()
+            self._tabla(t)
+            tags = dict(re.findall(r"'([^']+)'\s*=\s*'([^']*)'", m.group(3)))
+            destino = self.tags_col.setdefault((t, m.group(2).lower()), {}) if m.group(2) \
+                else self.tags_tabla.setdefault(t, {})
+            destino.update(tags)
+            return "OK: etiquetas"
+        m = re.match(r"(?i)^CREATE (?:OR REPLACE )?POLICY (\S+) ON (CATALOG|SCHEMA|TABLE) (\S+)"
+                     r"(?: COMMENT '[^']*')? (ROW FILTER|COLUMN MASK) (\S+) TO (.+?)(?: EXCEPT (.+?))? FOR TABLES"
+                     r"(?: WHEN (.+?))?(?: MATCH COLUMNS (.+?))?(?: ON COLUMN (\S+))?(?: USING COLUMNS \((.*?)\))?$", s)
+        if m:
+            nombre, tipo_obj, obj, clase, fn, to, exc, when, match, on_col, using = m.groups()
+            coincidencias = []
+            for parte in re.split(r",\s*(?=has_tag)", match or ""):
+                if parte.strip():
+                    cond, alias = re.match(r"(.+?) AS (\S+)$", parte.strip()).groups()
+                    coincidencias.append((cond, alias.lower()))
+            self.politicas[nombre.lower()] = dict(
+                clase=clase.upper(), alcance=obj.lower(), funcion=fn.lower(), to=self._lista(to),
+                excepto=self._lista(exc), when=when, match=coincidencias, on_column=(on_col or "").lower(),
+                using=self._lista(using))
+            return f"OK: política {nombre}"
+        m = re.match(r"(?i)^DROP POLICY (\S+)(?: ON .*)?$", s)
+        if m:
+            self.politicas.pop(m.group(1).lower(), None)
+            return "OK: política borrada"
+        raise ValueError(f"Sentencia no reconocida por el simulador: {sentencia}")
+
+    @staticmethod
+    def _lista(texto):
+        return [x.strip().strip("`") for x in (texto or "").split(",") if x.strip()]
+
+    def _tabla(self, t):
+        if t.lower() not in self.tablas:
+            raise ValueError(f"[TABLE_OR_VIEW_NOT_FOUND] {t}")
+
+    # --- Evaluación ---------------------------------------------------------------------------------------------
+    def _identidades(self, usuario):
+        return {usuario, "account users"} | set(self.grupos.get(usuario, set()))
+
+    def _cond_tags(self, cond, tags):
+        if not cond:
+            return True
+        expr = re.sub(r"has_tag_value\('([^']+)',\s*'([^']*)'\)",
+                      lambda m: str(tags.get(m.group(1)) == m.group(2)), cond)
+        expr = re.sub(r"has_tag\('([^']+)'\)", lambda m: str(m.group(1) in tags), expr)
+        expr = re.sub(r"(?i)\bAND\b", "and", re.sub(r"(?i)\bOR\b", "or", re.sub(r"(?i)\bNOT\b", "not", expr)))
+        return bool(eval(expr, {"__builtins__": {}}))
+
+    def _llamada(self, fn, args, usuario):
+        """Expresión SQL de la función con sus parámetros sustituidos por los argumentos."""
+        if fn not in self.funciones:
+            raise ValueError(f"[ROUTINE_NOT_FOUND] {fn}")
+        params, cuerpo = self.funciones[fn]
+        ids = self._identidades(usuario)
+        cuerpo = re.sub(r"(?i)(is_account_group_member|is_member)\('([^']+)'\)",
+                        lambda m: "TRUE" if m.group(2) in ids else "FALSE", cuerpo)
+        cuerpo = re.sub(r"(?i)current_user\(\)", f"'{usuario}'", cuerpo)
+        for p, a in zip(params, args):
+            cuerpo = re.sub(rf"(?<!['\w]){re.escape(p)}(?![\w'])", a, cuerpo)
+        return f"({cuerpo})"
+
+    def _aplica(self, pol, tabla, usuario):
+        ids = self._identidades(usuario)
+        dentro = tabla == pol["alcance"] or tabla.startswith(pol["alcance"] + ".")
+        return dentro and bool(ids & set(pol["to"])) and not (ids & set(pol["excepto"])) \
+            and self._cond_tags(pol["when"], self.tags_tabla.get(tabla, {}))
+
+    def _columnas_que_cumplen(self, tabla, cond, columnas):
+        return [c for c in columnas if self._cond_tags(cond, self.tags_col.get((tabla, c), {}))]
+
+    def consultar(self, tabla, usuario):
+        tabla = tabla.lower()
+        self._tabla(tabla)
+        df = spark.table(self.tablas[tabla])
+        columnas = [c.lower() for c in df.columns]
+        filtros = []
+        if tabla in self.filtros:
+            fn, cols = self.filtros[tabla]
+            filtros.append(self._llamada(fn, [f"`{c}`" for c in cols], usuario))
+        exprs = {c: f"`{c}`" for c in columnas}
+        for (t, c), (fn, extra) in self.mascaras.items():
+            if t == tabla:
+                exprs[c] = self._llamada(fn, [f"`{c}`"] + [x if not x.isidentifier() else f"`{x}`" for x in extra],
+                                         usuario)
+        for pol in self.politicas.values():
+            if not self._aplica(pol, tabla, usuario):
+                continue
+            alias_cols = {a: self._columnas_que_cumplen(tabla, cond, columnas) for cond, a in pol["match"]}
+            if any(not v for v in alias_cols.values()):
+                continue                       # la tabla no tiene columnas con esas etiquetas
+            def arg(x, col=None):
+                if x.lower() in alias_cols:
+                    return f"`{col or alias_cols[x.lower()][0]}`"
+                return x
+            if pol["clase"] == "ROW FILTER":
+                filtros.append(self._llamada(pol["funcion"], [arg(x) for x in pol["using"]], usuario))
+            else:
+                for c in alias_cols.get(pol["on_column"], []):
+                    exprs[c] = self._llamada(pol["funcion"], [f"`{c}`"] + [arg(x) for x in pol["using"]], usuario)
+        res = df.selectExpr(*[f"{e} AS `{c}`" for c, e in exprs.items()]) if not filtros else \
+            df.filter(" AND ".join(filtros)).selectExpr(*[f"{e} AS `{c}`" for c, e in exprs.items()])
+        return res
+
+
+GRUPOS = {
+    "admin@empresa.example": {"admins"},
+    "marta@empresa.example": {"analistas", "analistas_co"},
+    "jorge@empresa.example": {"analistas", "analistas_mx"},
+    "luis@empresa.example": {"soporte"},
+    "sofia@empresa.example": {"finanzas"},
+}
+print(f"✅ Tablas: {CLIENTES} (7), {VENTAS} (30), {LINAJE}, {AUDITORIA} | simulador: SeguridadFina | "
+      f"usuarios: {sorted(GRUPOS)}")
+'''
