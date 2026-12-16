@@ -94,7 +94,7 @@ PREGUNTAS = [
       ("Un archivo CSV vacío.", "No.")),
     q("Spark UI",
       "En un stage, la mediana de las tareas es 3 s y el máximo 8 min. ¿Qué problema es más probable?",
-      ("Skew: una partición tiene muchos más datos.", "Max ≫ mediana."),
+      ("Skew: una partición tiene muchos más datos.", "El máximo es mucho mayor que la mediana."),
       ("Archivos pequeños.", "Darían muchas tareas cortas."),
       ("Falta de permisos.", "Fallaría."),
       ("Nada: es normal.", "No.")),
