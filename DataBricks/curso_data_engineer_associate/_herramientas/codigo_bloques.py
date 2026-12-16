@@ -1037,3 +1037,47 @@ SPEC = {
 for i, nivel in enumerate(orden_topologico(SPEC), 1):
     print(f"Nivel {i}: {nivel}")
 '''
+
+PREP_B18 = '''
+# 🧰 Preparación del Bloque 18: un "laboratorio" de Git en una carpeta temporal
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+LAB = Path(tempfile.gettempdir()) / f"curso_de_{PREFIJO}_git"
+shutil.rmtree(LAB, ignore_errors=True)
+LAB.mkdir(parents=True)
+_HOME = LAB / "_home"          # configuración de Git aislada (no toca la tuya)
+_HOME.mkdir()
+GIT_DISPONIBLE = shutil.which("git") is not None
+
+
+def git(*args, carpeta=None, autor="Ana", check=True):
+    """Ejecuta un comando git en `carpeta` (por defecto LAB) como el autor indicado. Devuelve la salida."""
+    env = {**os.environ, "HOME": str(_HOME), "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": str(_HOME / "gitconfig"),
+           "GIT_AUTHOR_NAME": autor, "GIT_AUTHOR_EMAIL": f"{autor.lower()}@empresa.example",
+           "GIT_COMMITTER_NAME": autor, "GIT_COMMITTER_EMAIL": f"{autor.lower()}@empresa.example",
+           "GIT_TERMINAL_PROMPT": "0"}
+    r = subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main",
+                        "-c", "pull.rebase=false", "-c", "advice.detachedHead=false", *args],
+                       cwd=str(carpeta or LAB), env=env, capture_output=True, text=True)
+    salida = (r.stdout + r.stderr).strip()
+    if check and r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} falló:\\n{salida}")
+    return salida
+
+
+def escribir(ruta, texto):
+    """Crea o reemplaza un archivo de texto (creando sus carpetas)."""
+    Path(ruta).parent.mkdir(parents=True, exist_ok=True)
+    Path(ruta).write_text(texto, encoding="utf-8")
+
+
+def leer(ruta):
+    return Path(ruta).read_text(encoding="utf-8")
+
+
+print("✅ Laboratorio de Git en", LAB, "| git:", git("--version") if GIT_DISPONIBLE else "NO disponible")
+'''
