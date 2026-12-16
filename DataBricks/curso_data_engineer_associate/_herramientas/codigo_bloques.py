@@ -392,3 +392,5 @@ guardar(spark.read.option("header", True).option("inferSchema", True).csv(f"{RUT
 for t in [TPE, TIT, TCL, TPR, TTI]:
     print(f"✅ {t}: {spark.table(t).count()} filas")
 '''
+
+PREP_B12 = PREP_B11.replace("b11_", "b12_").replace("Bloque 11", "Bloque 12")
