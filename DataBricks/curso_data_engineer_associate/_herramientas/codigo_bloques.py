@@ -394,3 +394,50 @@ for t in [TPE, TIT, TCL, TPR, TTI]:
 '''
 
 PREP_B12 = PREP_B11.replace("b11_", "b12_").replace("Bloque 11", "Bloque 12")
+
+PREP_B13 = '''
+# 🧰 Preparación del Bloque 13: carpetas de llegada, checkpoints y utilidades
+import shutil
+from pathlib import Path
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+ESQUEMA_CDC = """id_cliente BIGINT, nombre STRING, email STRING, ciudad STRING, operacion STRING,
+                 secuencia BIGINT, fecha_cambio TIMESTAMP"""
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/{PREFIJO}"
+ENTRADA = f"{RUTA_SALIDA}/entrada"            # aquí "llegan" los archivos (subcarpetas pedidos/ y cdc/)
+CHECKPOINTS = f"{RUTA_SALIDA}/checkpoints"
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+for sub in ["pedidos", "cdc"]:
+    Path(f"{ENTRADA}/{sub}").mkdir(parents=True, exist_ok=True)
+
+
+def llegan_archivos(origen, patron):
+    """Copia a ENTRADA/<pedidos|cdc> los archivos de la landing que cumplen el patrón."""
+    carpeta = {"pedidos": "pedidos", "clientes_cdc": "cdc"}[origen]
+    nuevos = sorted(Path(f"{RUTA_LANDING}/{origen}").glob(patron))
+    for f in nuevos:
+        shutil.copy(f, f"{ENTRADA}/{carpeta}/{f.name}")
+    return [f.name for f in nuevos]
+
+
+def filas_leidas(query):
+    """Filas leídas por una consulta de streaming ya terminada."""
+    return sum(p["numInputRows"] for p in query.recentProgress)
+
+
+PB = tabla(f"{PREFIJO}_pedidos_bronce")
+PS = tabla(f"{PREFIJO}_pedidos_plata")
+CDB = tabla(f"{PREFIJO}_clientes_cdc_bronce")
+CS = tabla(f"{PREFIJO}_clientes_plata")
+GV = tabla(f"{PREFIJO}_oro_ventas_diarias")
+GS = tabla(f"{PREFIJO}_oro_ventas_segmento")
+for t in [PB, PS, CDB, CS, GV, GS]:
+    spark.sql(f"DROP TABLE IF EXISTS {t}")
+print("✅ Preparación lista | ENTRADA =", ENTRADA)
+'''
