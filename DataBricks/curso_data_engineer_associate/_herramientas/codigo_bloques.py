@@ -350,3 +350,45 @@ guardar(spark.read.option("header", True).csv(f"{RUTA_DATOS}/referencia/paises.c
 for t in [CB, PB, TT, TPA]:
     print(f"✅ {t}: {spark.table(t).count()} filas")
 '''
+
+PREP_B11 = '''
+# 🧰 Preparación del Bloque 11: tablas plata ya limpias (resultado de un flujo como el del Bloque 10)
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+TPE = tabla("b11_pedidos")     # un pedido por fila, con total
+TIT = tabla("b11_items")       # un ítem por fila, con importe (solo cantidades positivas)
+TCL = tabla("b11_clientes")    # clientes sin duplicados
+TPR = tabla("b11_productos")   # productos
+TTI = tabla("b11_tiendas")     # tiendas
+
+
+def guardar(df, nombre):
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(nombre)
+
+
+_ped = (spark.read.schema(ESQUEMA_PEDIDOS).json(f"{RUTA_LANDING}/pedidos").dropDuplicates()
+        .withColumn("canal", F.lower(F.trim("canal")))
+        .withColumn("fecha", F.to_date("fecha_hora")))
+_items = (_ped.select("id_pedido", "fecha", "descuento", F.explode("items").alias("i"))
+          .filter("i.cantidad > 0")
+          .select("id_pedido", "fecha", F.col("i.id_producto").alias("id_producto"),
+                  F.col("i.cantidad").alias("cantidad"), F.col("i.precio_unitario").alias("precio_unitario"),
+                  F.round(F.col("i.cantidad") * F.col("i.precio_unitario") * (1 - F.col("descuento")), 2)
+                  .alias("importe")))
+guardar(_items, TIT)
+guardar(_ped.drop("items").join(_items.groupBy("id_pedido").agg(F.round(F.sum("importe"), 2).alias("total")),
+                                "id_pedido", "left"), TPE)
+guardar(spark.read.option("header", True).option("inferSchema", True).csv(f"{RUTA_LANDING}/clientes")
+        .dropDuplicates(["id_cliente"]).select("id_cliente", "nombre", "ciudad", "codigo_pais", "segmento"), TCL)
+guardar(spark.read.json(f"{RUTA_LANDING}/productos")
+        .select("id_producto", "nombre", "categoria", "precio_lista"), TPR)
+guardar(spark.read.option("header", True).option("inferSchema", True).csv(f"{RUTA_LANDING}/tiendas"), TTI)
+for t in [TPE, TIT, TCL, TPR, TTI]:
+    print(f"✅ {t}: {spark.table(t).count()} filas")
+'''
