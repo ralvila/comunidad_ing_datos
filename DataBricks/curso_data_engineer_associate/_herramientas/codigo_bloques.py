@@ -209,3 +209,89 @@ def filas_por_lote(query):
 
 print("✅ Bloque 6 listo | ENTRADA =", ENTRADA, "| CHECKPOINTS =", CHECKPOINTS)
 '''
+
+PREP_B07 = '''
+# 🧰 Preparación del Bloque 7: carpetas de trabajo y utilidades
+import shutil
+from pathlib import Path
+from pyspark.sql import functions as F
+
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/b07"      # carpeta de trabajo (en el volumen del curso)
+ENTRADA = f"{RUTA_SALIDA}/entrada"              # aquí "llegan" los archivos
+CHECKPOINTS = f"{RUTA_SALIDA}/checkpoints"      # un checkpoint por consulta
+ESQUEMAS = f"{RUTA_SALIDA}/esquemas"            # cloudFiles.schemaLocation: un subdirectorio por consulta
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+Path(ENTRADA).mkdir(parents=True, exist_ok=True)
+
+
+def llegan_archivos(carpeta, patron, destino=None):
+    """Simula la llegada de archivos: copia los de RUTA_LANDING/carpeta que cumplen `patron` a ENTRADA/carpeta."""
+    destino = Path(destino or f"{ENTRADA}/{carpeta}")
+    destino.mkdir(parents=True, exist_ok=True)
+    nuevos = sorted(Path(f"{RUTA_LANDING}/{carpeta}").glob(patron))
+    for f in nuevos:
+        shutil.copy(f, destino / f.name)
+    return [f.name for f in nuevos]
+
+
+def filas_por_lote(query):
+    """Filas leídas en cada micro-lote de una consulta de streaming ya terminada."""
+    return [p["numInputRows"] for p in query.recentProgress if p["numInputRows"] > 0]
+
+
+print("✅ Bloque 7 listo | ENTRADA =", ENTRADA)
+'''
+
+PREP_B08 = '''
+# 🧰 Preparación del Bloque 8: APIs simuladas, carpeta de trabajo y utilidades
+import csv
+import glob
+import json
+import shutil
+import time
+from pathlib import Path
+from pyspark.sql import functions as F
+
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/b08"      # carpeta de trabajo (en el volumen del curso)
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+Path(RUTA_SALIDA).mkdir(parents=True, exist_ok=True)
+
+# --- Datos que "sirven" las APIs simuladas (en la vida real estarían en otro sistema) ---
+_TIENDAS = [dict(r, id_tienda=int(r["id_tienda"]), metros_cuadrados=int(r["metros_cuadrados"]))
+            for r in csv.DictReader(open(f"{RUTA_LANDING}/tiendas/tiendas.csv", encoding="utf-8"))]
+_PEDIDOS = {}
+for _f in sorted(glob.glob(f"{RUTA_LANDING}/pedidos/*.json")):
+    for _linea in open(_f, encoding="utf-8"):
+        if _linea.strip():
+            _p = json.loads(_linea)
+            _PEDIDOS.setdefault(_p["id_pedido"], {k: _p[k] for k in ["id_pedido", "fecha_hora", "canal", "estado"]})
+_PEDIDOS = [_PEDIDOS[k] for k in sorted(_PEDIDOS)]
+
+
+def api_tiendas(pagina=1, tamano=5):
+    """API REST simulada con paginación por número de página: GET /tiendas?page=N&size=M."""
+    inicio = (pagina - 1) * tamano
+    datos = _TIENDAS[inicio:inicio + tamano]
+    siguiente = pagina + 1 if inicio + tamano < len(_TIENDAS) else None
+    return {"data": datos, "page": pagina, "next_page": siguiente, "total": len(_TIENDAS)}
+
+
+def api_pedidos(desde_id=0, limite=500):
+    """API REST simulada con paginación por cursor: GET /pedidos?since_id=X&limit=N (orden por id)."""
+    return {"data": [p for p in _PEDIDOS if p["id_pedido"] > desde_id][:limite]}
+
+
+class ApiInestable:
+    """API simulada que falla (HTTP 503) las primeras `fallos` llamadas y luego responde."""
+    def __init__(self, fallos=2):
+        self.fallos, self.llamadas = fallos, 0
+
+    def get(self):
+        self.llamadas += 1
+        if self.llamadas <= self.fallos:
+            raise ConnectionError("503 Service Unavailable")
+        return {"status": 200, "data": ["ok"]}
+
+
+print("✅ Bloque 8 listo | api_tiendas(), api_pedidos(), ApiInestable | RUTA_SALIDA =", RUTA_SALIDA)
+'''

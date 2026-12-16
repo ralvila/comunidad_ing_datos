@@ -224,7 +224,7 @@ def tabla(encabezados, filas, anchos=None):
     return [t, Spacer(1, 10)]
 
 
-MAX_COL_CODIGO = 98   # caracteres que caben en una línea de código
+MAX_COL_CODIGO = 88   # caracteres que caben en una línea de código
 
 
 def codigo(texto):
