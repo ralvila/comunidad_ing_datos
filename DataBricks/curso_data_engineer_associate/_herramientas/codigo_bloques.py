@@ -625,3 +625,36 @@ for sub in ["pedidos", "cdc"]:
     Path(f"{ENTRADA}/{sub}").mkdir(parents=True, exist_ok=True)
 print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
 '''
+
+PREP_B15 = '''
+# 🧰 Preparación del Bloque 15: tablas bronce con problemas de calidad (tal como llegan)
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+CB = tabla(f"{PREFIJO}_clientes_bronce")   # clientes.csv con todas las columnas como texto
+PB = tabla(f"{PREFIJO}_pedidos_bronce")    # pedidos tal como llegan (repetidos, sin cliente, cantidades <= 0)
+PGB = tabla(f"{PREFIJO}_pagos_bronce")     # pagos.csv (formato europeo) como texto
+CP = tabla(f"{PREFIJO}_clientes_plata")    # destinos que crearás en el bloque
+CQ = tabla(f"{PREFIJO}_clientes_cuarentena")
+PP = tabla(f"{PREFIJO}_pedidos_plata")
+
+
+def guardar(df, nombre):
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(nombre)
+
+
+for t in [CP, CQ, PP]:
+    spark.sql(f"DROP TABLE IF EXISTS {t}")
+guardar(spark.read.option("header", True).csv(f"{RUTA_LANDING}/clientes/clientes.csv")
+        .withColumn("_archivo", F.col("_metadata.file_name")), CB)
+guardar(spark.read.schema(ESQUEMA_PEDIDOS).json(f"{RUTA_LANDING}/pedidos")
+        .withColumn("_archivo", F.col("_metadata.file_name")), PB)
+guardar(spark.read.option("header", True).option("sep", ";").csv(f"{RUTA_LANDING}/pagos/pagos.csv"), PGB)
+for t in [CB, PB, PGB]:
+    print(f"✅ {t}: {spark.table(t).count()} filas")
+'''
