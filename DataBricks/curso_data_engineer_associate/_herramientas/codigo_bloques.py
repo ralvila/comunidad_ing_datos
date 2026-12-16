@@ -320,3 +320,33 @@ guardar(spark.read.json(f"{RUTA_LANDING}/productos"), TPR)
 print("✅ Bloque 9 listo |", TE, spark.table(TE).count(), "|", TP, spark.table(TP).count(), "|", TPR,
       spark.table(TPR).count())
 '''
+
+PREP_B10 = '''
+# 🧰 Preparación del Bloque 10: tablas bronce (datos crudos, tal como llegan)
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+CB = tabla("b10_clientes_bronce")   # clientes.csv con TODAS las columnas como texto (bronce)
+PB = tabla("b10_pedidos_bronce")    # pedidos tal como llegan (con repetidos entre archivos)
+TT = tabla("b10_tiendas")           # tiendas físicas (referencia)
+TPA = tabla("b10_paises")           # países (referencia)
+
+
+def guardar(df, nombre):
+    df.write.mode("overwrite").option("overwriteSchema", True).saveAsTable(nombre)
+
+
+guardar(spark.read.option("header", True).csv(f"{RUTA_LANDING}/clientes/clientes.csv")
+        .withColumn("_archivo", F.col("_metadata.file_name")), CB)
+guardar(spark.read.schema(ESQUEMA_PEDIDOS).json(f"{RUTA_LANDING}/pedidos")
+        .withColumn("_archivo", F.col("_metadata.file_name")), PB)
+guardar(spark.read.option("header", True).option("inferSchema", True).csv(f"{RUTA_LANDING}/tiendas"), TT)
+guardar(spark.read.option("header", True).csv(f"{RUTA_DATOS}/referencia/paises.csv"), TPA)
+for t in [CB, PB, TT, TPA]:
+    print(f"✅ {t}: {spark.table(t).count()} filas")
+'''
