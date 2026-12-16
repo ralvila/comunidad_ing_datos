@@ -658,3 +658,206 @@ guardar(spark.read.option("header", True).option("sep", ";").csv(f"{RUTA_LANDING
 for t in [CB, PB, PGB]:
     print(f"✅ {t}: {spark.table(t).count()} filas")
 '''
+
+PREP_JOBS = '''
+# 🧰 Preparación de los Bloques 16 y 17: código de las tareas, simulador y utilidades para Lakeflow Jobs
+import json
+import time
+from pyspark.sql import functions as F
+
+NOMBRE_JOB = f"curso_de_{PREFIJO}"
+
+# Código de cada tarea. En Databricks cada uno se sube como un notebook y una tarea del job lo ejecuta;
+# en local, ejecutar_local() lo ejecuta aquí mismo. param("x") lee el parámetro x del job.
+CABECERA_TAREA = """
+from pyspark.sql import functions as F
+def param(nombre):
+    return dbutils.widgets.get(nombre)
+spark.sql(f"USE CATALOG {param('catalogo')}")
+spark.sql(f"USE SCHEMA {param('esquema')}")
+"""
+CODIGO_TAREAS = {
+    "bronce_pedidos": """
+p = param("prefijo")
+esquema = ("id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT, "
+           "estado STRING, metodo_pago STRING, descuento DOUBLE, "
+           "items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>")
+(spark.read.schema(esquema).json(param("ruta_landing") + "/pedidos")
+ .withColumn("_archivo", F.col("_metadata.file_name"))
+ .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{p}_pedidos_bronce"))
+print("bronce_pedidos:", spark.table(f"{p}_pedidos_bronce").count())
+""",
+    "clientes_plata": """
+p = param("prefijo")
+(spark.read.option("header", True).option("inferSchema", True).csv(param("ruta_landing") + "/clientes")
+ .dropDuplicates(["id_cliente"]).withColumn("email", F.lower(F.trim("email")))
+ .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{p}_clientes_plata"))
+print("clientes_plata:", spark.table(f"{p}_clientes_plata").count())
+""",
+    "pedidos_plata": """
+p = param("prefijo")
+total = F.round(F.aggregate(F.filter("items", lambda x: x["cantidad"] > 0), F.lit(0.0),
+                            lambda a, x: a + x["cantidad"] * x["precio_unitario"]) * (1 - F.col("descuento")), 2)
+(spark.table(f"{p}_pedidos_bronce").dropDuplicates(["id_pedido"]).filter("id_cliente IS NOT NULL")
+ .select("id_pedido", F.to_date("fecha_hora").alias("fecha"), "id_cliente", F.lower(F.trim("canal")).alias("canal"),
+         "estado", total.alias("total"))
+ .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{p}_pedidos_plata"))
+print("pedidos_plata:", spark.table(f"{p}_pedidos_plata").count())
+""",
+    "oro_ventas": """
+p = param("prefijo")
+spark.sql(f\\"\\"\\"CREATE OR REPLACE TABLE {p}_oro_ventas AS
+    SELECT c.segmento, p.canal, count(*) AS pedidos, round(sum(p.total), 2) AS ventas
+    FROM {p}_pedidos_plata p JOIN {p}_clientes_plata c USING (id_cliente)
+    WHERE p.estado = 'completado' GROUP BY ALL\\"\\"\\")
+print("oro_ventas:", spark.table(f"{p}_oro_ventas").count())
+""",
+    "validar": """
+p = param("prefijo")
+filas = spark.table(f"{p}_oro_ventas").count()
+if filas == 0 or param("forzar_fallo") == "si":
+    raise ValueError(f"Validación fallida: {filas} filas en oro (forzar_fallo={param('forzar_fallo')})")
+print("validar: OK")
+""",
+    "avisar_fallo": """
+print("⚠️ El flujo falló: aquí se enviaría un aviso o se registraría el incidente")
+""",
+}
+
+
+def _cumple(run_if, estados):
+    """¿Se ejecuta una tarea según su run_if y los estados de sus dependencias?"""
+    ok = [e == "EXITOSA" for e in estados]
+    ko = [e == "FALLIDA" for e in estados]
+    return {"ALL_SUCCESS": all(ok), "AT_LEAST_ONE_SUCCESS": any(ok), "NONE_FAILED": not any(ko) and any(ok),
+            "ALL_DONE": True, "AT_LEAST_ONE_FAILED": any(ko), "ALL_FAILED": all(ko)}[run_if or "ALL_SUCCESS"]
+
+
+def orden_topologico(spec):
+    """Lista de niveles: cada nivel tiene las tareas que pueden ejecutarse a la vez (sus dependencias ya acabaron)."""
+    deps = {t["task_key"]: {d["task_key"] for d in t.get("depends_on", [])} for t in spec["tasks"]}
+    niveles, hechas = [], set()
+    while len(hechas) < len(deps):
+        nivel = sorted(k for k, d in deps.items() if k not in hechas and d <= hechas)
+        if not nivel:
+            raise ValueError("El grafo tiene un ciclo: " + str(sorted(set(deps) - hechas)))
+        niveles.append(nivel)
+        hechas |= set(nivel)
+    return niveles
+
+
+def simular(spec, duraciones, fallos=None):
+    """Simula una ejecución sin ejecutar nada. duraciones: minutos por tarea; fallos: intentos fallidos por tarea.
+    Devuelve una lista de diccionarios (tarea, inicio, fin, intentos, estado)."""
+    fallos = fallos or {}
+    tareas = {t["task_key"]: t for t in spec["tasks"]}
+    res = {}
+    for nivel in orden_topologico(spec):
+        for k in nivel:
+            t = tareas[k]
+            deps = [d["task_key"] for d in t.get("depends_on", [])]
+            inicio = float(max([res[d]["fin"] for d in deps], default=0))
+            if deps and not _cumple(t.get("run_if"), [res[d]["estado"] for d in deps]):
+                res[k] = {"tarea": k, "inicio": inicio, "fin": inicio, "intentos": 0, "estado": "OMITIDA"}
+                continue
+            reintentos = t.get("max_retries", 0)
+            espera = t.get("min_retry_interval_millis", 0) / 60000
+            intentos = min(fallos.get(k, 0), reintentos) + 1
+            fin = float(inicio + intentos * duraciones.get(k, 1) + (intentos - 1) * espera)
+            estado = "FALLIDA" if fallos.get(k, 0) > reintentos else "EXITOSA"
+            res[k] = {"tarea": k, "inicio": inicio, "fin": fin, "intentos": intentos, "estado": estado}
+    return sorted(res.values(), key=lambda r: (r["inicio"], r["tarea"]))
+
+
+def ver_simulacion(resultado):
+    """DataFrame con el resultado de simular(), en un orden de columnas legible."""
+    return spark.createDataFrame(resultado).select("tarea", "inicio", "fin", "intentos", "estado")
+
+
+def ejecutar_local(spec, parametros):
+    """Ejecuta el job aquí mismo (sin Databricks): cada tarea en orden, con run_if y reintentos."""
+    valores = {p["name"]: p["default"] for p in spec.get("parameters", [])}
+    valores.update(parametros)
+    tareas = {t["task_key"]: t for t in spec["tasks"]}
+    estados = {}
+    for nivel in orden_topologico(spec):
+        for k in nivel:
+            t = tareas[k]
+            deps = [d["task_key"] for d in t.get("depends_on", [])]
+            if deps and not _cumple(t.get("run_if"), [estados[d] for d in deps]):
+                estados[k] = "OMITIDA"
+                continue
+            codigo = CODIGO_TAREAS[t["notebook_task"]["notebook_path"]]
+            for intento in range(t.get("max_retries", 0) + 1):
+                try:
+                    exec(codigo, {"spark": spark, "F": F, "param": lambda n: str(valores[n])})
+                    estados[k] = "EXITOSA"
+                    break
+                except Exception as e:
+                    estados[k] = "FALLIDA"
+                    print(f"   ❌ {k} (intento {intento + 1}): {str(e).splitlines()[0][:120]}")
+    return estados
+
+
+def _cliente():
+    from databricks.sdk import WorkspaceClient
+    return WorkspaceClient()
+
+
+def crear_job(spec):
+    """En Databricks: sube los notebooks de las tareas y crea (o reemplaza) el job. Devuelve su id."""
+    import base64
+    w = _cliente()
+    carpeta = f"/Workspace/Users/{w.current_user.me().user_name}/curso_de_jobs/{PREFIJO}"
+    w.workspace.mkdirs(carpeta)
+    spec = json.loads(json.dumps(spec))
+    for t in spec["tasks"]:
+        if "notebook_task" in t:
+            nombre = t["notebook_task"]["notebook_path"]
+            fuente = "# Databricks notebook source\\n" + CABECERA_TAREA + CODIGO_TAREAS[nombre]
+            w.api_client.do("POST", "/api/2.0/workspace/import", body={
+                "path": f"{carpeta}/{nombre}", "format": "SOURCE", "language": "PYTHON", "overwrite": True,
+                "content": base64.b64encode(fuente.encode()).decode()})
+            t["notebook_task"]["notebook_path"] = f"{carpeta}/{nombre}"
+    borrar_job()
+    return w.api_client.do("POST", "/api/2.2/jobs/create", body=spec)["job_id"]
+
+
+def ejecutar_job(job_id, parametros=None):
+    """En Databricks: lanza el job (run now), espera a que termine y devuelve el estado de cada tarea."""
+    w = _cliente()
+    run_id = w.api_client.do("POST", "/api/2.2/jobs/run-now",
+                             body={"job_id": job_id, "job_parameters": parametros or {}})["run_id"]
+    print(f"▶️ Ejecución {run_id} lanzada; espera unos minutos...")
+    while True:
+        run = w.api_client.do("GET", "/api/2.2/jobs/runs/get", query={"run_id": run_id})
+        if run["status"]["state"] == "TERMINATED":
+            break
+        time.sleep(15)
+    print("⏹️", run["status"].get("termination_details", {}).get("code"), "|", run.get("run_page_url"))
+    return {t["task_key"]: _estado_tarea(t) for t in run["tasks"]}
+
+
+def _estado_tarea(t):
+    """Traduce el estado de una tarea de la API a EXITOSA / FALLIDA / OMITIDA (como ejecutar_local)."""
+    r = t.get("state", {}).get("result_state") or t.get("status", {}).get("termination_details", {}).get("code")
+    if r == "SUCCESS":
+        return "EXITOSA"
+    if r in ("UPSTREAM_FAILED", "UPSTREAM_CANCELED", "EXCLUDED", "SKIPPED") or \\
+            t.get("status", {}).get("state") in ("SKIPPED", "BLOCKED"):
+        return "OMITIDA"
+    return "FALLIDA"
+
+
+def borrar_job():
+    """Borra los jobs del curso con este nombre (en Databricks)."""
+    if EN_DATABRICKS:
+        w = _cliente()
+        for j in w.jobs.list(name=NOMBRE_JOB):
+            w.jobs.delete(j.job_id)
+
+
+PARAMETROS = {"catalogo": CATALOGO, "esquema": ESQUEMA, "prefijo": PREFIJO, "ruta_landing": RUTA_LANDING,
+              "forzar_fallo": "no"}
+print("✅ Preparación lista | job:", NOMBRE_JOB, "| tareas disponibles:", ", ".join(CODIGO_TAREAS))
+'''
