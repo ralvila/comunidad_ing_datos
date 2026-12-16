@@ -722,6 +722,34 @@ print("validar: OK")
     "avisar_fallo": """
 print("⚠️ El flujo falló: aquí se enviaría un aviso o se registraría el incidente")
 """,
+    "revisar_volumen": """
+p = param("prefijo")
+pedidos = spark.table(f"{p}_pedidos_bronce").filter(f"to_date(fecha_hora) >= '{param('desde')}'")
+canales = sorted(r.c for r in pedidos.select(F.lower(F.trim("canal")).alias("c")).distinct().collect())
+dbutils.jobs.taskValues.set(key="filas", value=pedidos.count())
+dbutils.jobs.taskValues.set(key="canales", value=canales)
+print("revisar_volumen:", pedidos.count(), canales)
+""",
+    "oro_canal": """
+p, canal = param("prefijo"), param("canal")
+spark.sql(f\\"\\"\\"CREATE OR REPLACE TABLE {p}_oro_canal_{canal} AS
+    SELECT fecha, count(*) AS pedidos, round(sum(total), 2) AS ventas FROM {p}_pedidos_plata
+    WHERE canal = '{canal}' AND estado = 'completado' AND fecha >= '{param("desde")}'
+    GROUP BY fecha\\"\\"\\")
+print("oro_canal:", canal, spark.table(f"{p}_oro_canal_{canal}").count())
+""",
+    "avisar_sin_datos": """
+print("ℹ️ No hay pedidos nuevos desde", param("desde"), ": no se procesa nada")
+""",
+    "inestable": """
+from pathlib import Path
+marca = Path(param("ruta_salidas")) / (param("prefijo") + "_marca_reintento")
+if not marca.exists():
+    marca.parent.mkdir(parents=True, exist_ok=True)
+    marca.write_text("1")
+    raise RuntimeError("Fallo transitorio simulado (el siguiente intento funcionará)")
+print("inestable: OK en el reintento")
+""",
 }
 
 
@@ -774,29 +802,118 @@ def ver_simulacion(resultado):
     return spark.createDataFrame(resultado).select("tarea", "inicio", "fin", "intentos", "estado")
 
 
-def ejecutar_local(spec, parametros):
-    """Ejecuta el job aquí mismo (sin Databricks): cada tarea en orden, con run_if y reintentos."""
+class _ValoresTarea:
+    """Imitación local de dbutils.jobs.taskValues (en Databricks existe de verdad)."""
+    def __init__(self):
+        self.valores, self.actual = {}, None
+
+    def set(self, key, value):
+        self.valores.setdefault(self.actual, {})[key] = value
+
+    def get(self, taskKey, key, default=None, debugValue=None):
+        return self.valores.get(taskKey, {}).get(key, default)
+
+
+class _DbutilsLocal:
+    def __init__(self):
+        self.jobs = type("jobs", (), {})()
+        self.jobs.taskValues = _ValoresTarea()
+
+
+def _resolver(texto, contexto):
+    """Sustituye las referencias dinámicas {{...}} que entiende el emulador local."""
+    import re
+
+    def valor(m):
+        ref = m.group(1).strip()
+        if ref == "input":
+            return str(contexto["input"])
+        if ref.startswith("job.parameters."):
+            return str(contexto["parametros"][ref.split(".", 2)[2]])
+        if ref.startswith("tasks.") and ".values." in ref:
+            tarea, clave = ref[len("tasks."):].split(".values.")
+            v = contexto["dbutils"].jobs.taskValues.get(tarea, clave)
+            return json.dumps(v) if isinstance(v, (list, dict)) else str(v)
+        if ref.startswith("tasks.") and ref.endswith(".result_state"):
+            return {"EXITOSA": "success", "FALLIDA": "failed", "OMITIDA": "excluded"}[
+                contexto["estados"][ref.split(".")[1]]]
+        if ref == "job.run_id":
+            return "0"
+        if ref == "job.start_time.iso_date":
+            import datetime
+            return datetime.date.today().isoformat()
+        return m.group(0)
+    return re.sub(r"\\{\\{([^}]+)\\}\\}", valor, texto) if isinstance(texto, str) else texto
+
+
+def _comparar(op, izq, der):
+    try:
+        izq, der = float(izq), float(der)
+    except ValueError:
+        pass
+    return {"EQUAL_TO": izq == der, "NOT_EQUAL": izq != der, "GREATER_THAN": izq > der,
+            "GREATER_THAN_OR_EQUAL": izq >= der, "LESS_THAN": izq < der, "LESS_THAN_OR_EQUAL": izq <= der}[op]
+
+
+def ejecutar_local(spec, parametros, previos=None):
+    """Ejecuta el job aquí mismo (sin Databricks): tareas en orden, run_if, reintentos, valores de tarea,
+    referencias dinámicas, condiciones if/else y bucles for each. Con previos (estados de una ejecución anterior)
+    hace una reparación: solo vuelve a ejecutar lo que no fue EXITOSA."""
     valores = {p["name"]: p["default"] for p in spec.get("parameters", [])}
     valores.update(parametros)
+    dbutils_local = _DbutilsLocal()
+    if previos is not None:
+        dbutils_local.jobs.taskValues.valores = previos.get("_valores", {})
     tareas = {t["task_key"]: t for t in spec["tasks"]}
-    estados = {}
+    estados, salidas = {}, {}
+    ctx = {"parametros": valores, "dbutils": dbutils_local, "estados": estados}
+
+    def correr_notebook(t, extra):
+        dbutils_local.jobs.taskValues.actual = t["task_key"]
+        base = {k: _resolver(v, {**ctx, **extra}) for k, v in t["notebook_task"].get("base_parameters", {}).items()}
+        todos = {**valores, **base}
+        codigo = CODIGO_TAREAS[t["notebook_task"]["notebook_path"]]
+        for intento in range(t.get("max_retries", 0) + 1):
+            try:
+                exec(codigo, {"spark": spark, "F": F, "dbutils": dbutils_local, "param": lambda n: str(todos[n])})
+                return "EXITOSA"
+            except Exception as e:
+                print(f"   ❌ {t['task_key']} (intento {intento + 1}): {str(e).splitlines()[0][:120]}")
+        return "FALLIDA"
+
+    repetidas = set()
     for nivel in orden_topologico(spec):
         for k in nivel:
             t = tareas[k]
-            deps = [d["task_key"] for d in t.get("depends_on", [])]
-            if deps and not _cumple(t.get("run_if"), [estados[d] for d in deps]):
+            deps = t.get("depends_on", [])
+            if previos is not None and previos.get(k) == "EXITOSA" and \\
+                    not any(d["task_key"] in repetidas for d in deps):
+                estados[k] = "EXITOSA"          # reparación: se conserva el resultado anterior
+                salidas[k] = previos.get("_salidas", {}).get(k)
+                continue
+            repetidas.add(k)
+            ver = [estados[d["task_key"]] if "outcome" not in d or salidas.get(d["task_key"]) == d["outcome"]
+                   else "OMITIDA" for d in deps]
+            if deps and not _cumple(t.get("run_if"), ver):
                 estados[k] = "OMITIDA"
                 continue
-            codigo = CODIGO_TAREAS[t["notebook_task"]["notebook_path"]]
-            for intento in range(t.get("max_retries", 0) + 1):
-                try:
-                    exec(codigo, {"spark": spark, "F": F, "param": lambda n: str(valores[n])})
-                    estados[k] = "EXITOSA"
-                    break
-                except Exception as e:
-                    estados[k] = "FALLIDA"
-                    print(f"   ❌ {k} (intento {intento + 1}): {str(e).splitlines()[0][:120]}")
-    return estados
+            if "condition_task" in t:
+                c = t["condition_task"]
+                salidas[k] = str(_comparar(c["op"], _resolver(c["left"], ctx), _resolver(c["right"], ctx))).lower()
+                estados[k] = "EXITOSA"
+                print(f"   🔀 {k}: {salidas[k]}")
+            elif "for_each_task" in t:
+                elementos = json.loads(_resolver(t["for_each_task"]["inputs"], ctx))
+                res = [correr_notebook(t["for_each_task"]["task"], {"input": x}) for x in elementos]
+                estados[k] = "EXITOSA" if all(r == "EXITOSA" for r in res) else "FALLIDA"
+                print(f"   🔁 {k}: {len(elementos)} iteraciones -> {res}")
+            else:
+                estados[k] = correr_notebook(t, {})
+    estados_publicos = dict(estados)
+    estados["_valores"] = dbutils_local.jobs.taskValues.valores
+    estados["_salidas"] = salidas
+    ejecutar_local.ultima = estados
+    return estados_publicos
 
 
 def _cliente():
@@ -811,7 +928,7 @@ def crear_job(spec):
     carpeta = f"/Workspace/Users/{w.current_user.me().user_name}/curso_de_jobs/{PREFIJO}"
     w.workspace.mkdirs(carpeta)
     spec = json.loads(json.dumps(spec))
-    for t in spec["tasks"]:
+    for t in spec["tasks"] + [x["for_each_task"]["task"] for x in spec["tasks"] if "for_each_task" in x]:
         if "notebook_task" in t:
             nombre = t["notebook_task"]["notebook_path"]
             fuente = "# Databricks notebook source\\n" + CABECERA_TAREA + CODIGO_TAREAS[nombre]
@@ -823,19 +940,41 @@ def crear_job(spec):
     return w.api_client.do("POST", "/api/2.2/jobs/create", body=spec)["job_id"]
 
 
-def ejecutar_job(job_id, parametros=None):
-    """En Databricks: lanza el job (run now), espera a que termine y devuelve el estado de cada tarea."""
+def _esperar(run_id):
+    """Espera a que termine una ejecución (o su reparación) y devuelve el estado de cada tarea."""
     w = _cliente()
-    run_id = w.api_client.do("POST", "/api/2.2/jobs/run-now",
-                             body={"job_id": job_id, "job_parameters": parametros or {}})["run_id"]
-    print(f"▶️ Ejecución {run_id} lanzada; espera unos minutos...")
     while True:
         run = w.api_client.do("GET", "/api/2.2/jobs/runs/get", query={"run_id": run_id})
         if run["status"]["state"] == "TERMINATED":
             break
         time.sleep(15)
     print("⏹️", run["status"].get("termination_details", {}).get("code"), "|", run.get("run_page_url"))
-    return {t["task_key"]: _estado_tarea(t) for t in run["tasks"]}
+    ultimas = {}
+    for t in sorted(run["tasks"], key=lambda t: t.get("start_time") or 0):
+        ultimas[t["task_key"]] = t           # si se reparó, queda la ejecución más reciente de cada tarea
+    return {k: _estado_tarea(t) for k, t in ultimas.items()}
+
+
+ULTIMO_RUN_ID = None
+
+
+def ejecutar_job(job_id, parametros=None):
+    """En Databricks: lanza el job (run now), espera a que termine y devuelve el estado de cada tarea."""
+    global ULTIMO_RUN_ID
+    ULTIMO_RUN_ID = _cliente().api_client.do("POST", "/api/2.2/jobs/run-now", body={
+        "job_id": job_id, "job_parameters": parametros or {}})["run_id"]
+    print(f"▶️ Ejecución {ULTIMO_RUN_ID} lanzada; espera unos minutos...")
+    return _esperar(ULTIMO_RUN_ID)
+
+
+def reparar_job(parametros=None):
+    """En Databricks: repara la última ejecución (vuelve a ejecutar las tareas fallidas y sus dependientes)."""
+    cuerpo = {"run_id": ULTIMO_RUN_ID, "rerun_all_failed_tasks": True, "rerun_dependent_tasks": True}
+    if parametros:
+        cuerpo["job_parameters"] = parametros
+    _cliente().api_client.do("POST", "/api/2.2/jobs/runs/repair", body=cuerpo)
+    print(f"🔧 Reparando la ejecución {ULTIMO_RUN_ID}...")
+    return _esperar(ULTIMO_RUN_ID)
 
 
 def _estado_tarea(t):
@@ -858,6 +997,43 @@ def borrar_job():
 
 
 PARAMETROS = {"catalogo": CATALOGO, "esquema": ESQUEMA, "prefijo": PREFIJO, "ruta_landing": RUTA_LANDING,
-              "forzar_fallo": "no"}
+              "ruta_salidas": f"{RUTA_DATOS}/_salidas", "forzar_fallo": "no", "desde": "2025-01-01"}
 print("✅ Preparación lista | job:", NOMBRE_JOB, "| tareas disponibles:", ", ".join(CODIGO_TAREAS))
+'''
+
+SPEC_B17 = '''
+def nt(clave, notebook=None, *deps, **extra):
+    """Tarea de notebook; deps puede incluir (tarea, outcome) para depender de una rama de un if/else."""
+    dep = [{"task_key": d} if isinstance(d, str) else {"task_key": d[0], "outcome": d[1]} for d in deps]
+    tarea = {"task_key": clave, "notebook_task": {"notebook_path": notebook or clave}, **extra}
+    if dep:
+        tarea["depends_on"] = dep
+    return tarea
+
+
+SPEC = {
+    "name": NOMBRE_JOB,
+    "max_concurrent_runs": 1,
+    "parameters": [{"name": k, "default": v} for k, v in PARAMETROS.items()],
+    "tasks": [
+        nt("bronce_pedidos"),
+        nt("clientes_plata"),
+        nt("revisar_volumen", None, "bronce_pedidos"),
+        {"task_key": "hay_datos", "depends_on": [{"task_key": "revisar_volumen"}],
+         "condition_task": {"op": "GREATER_THAN", "left": "{{tasks.revisar_volumen.values.filas}}", "right": "0"}},
+        nt("pedidos_plata", None, ("hay_datos", "true")),
+        nt("sin_datos", "avisar_sin_datos", ("hay_datos", "false")),
+        {"task_key": "oro_por_canal", "depends_on": [{"task_key": "pedidos_plata"}],
+         "for_each_task": {"inputs": "{{tasks.revisar_volumen.values.canales}}", "concurrency": 3,
+                           "task": nt("oro_por_canal_iteracion", "oro_canal",
+                                      **{"notebook_task": {"notebook_path": "oro_canal",
+                                                           "base_parameters": {"canal": "{{input}}"}}})}},
+        nt("oro_ventas", None, "pedidos_plata", "clientes_plata"),
+        nt("inestable", None, "oro_por_canal", max_retries=2, min_retry_interval_millis=10000),
+        nt("validar", None, "oro_ventas", "inestable", timeout_seconds=600),
+        nt("avisar_fallo", None, "validar", run_if="AT_LEAST_ONE_FAILED"),
+    ],
+}
+for i, nivel in enumerate(orden_topologico(SPEC), 1):
+    print(f"Nivel {i}: {nivel}")
 '''
