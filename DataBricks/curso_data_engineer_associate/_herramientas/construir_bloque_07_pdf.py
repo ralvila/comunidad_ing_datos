@@ -23,7 +23,7 @@ el += portada("Bloque 7<br/>Auto Loader", "Guía teórica para principiantes",
 el.append(P("Cómo usar esta guía", "h1"))
 el.append(P("Acompaña al notebook <b>B07_teoria_auto_loader</b>. Auto Loader es la forma recomendada por Databricks "
             "para ingerir archivos de forma incremental, y una de las piezas más preguntadas de la sección 2 del "
-            "examen (Development and Ingestion, 21 %)."))
+            "examen (Data Ingestion and Loading, 21 %)."))
 
 el.append(P("1. Qué es Auto Loader", "h1"))
 el.append(figura(fig["arquitectura"], "Figura 1. Auto Loader descubre archivos nuevos, guarda el esquema y el "

@@ -24,6 +24,6 @@ opción recomendada por Databricks.
 
 ## Secciones del examen relacionadas
 
-* *Development and Ingestion* (21 %): ingesta incremental de archivos y evolución de esquema.
+* *Data Ingestion and Loading* (21 %): ingesta incremental de archivos y evolución de esquema.
 
 **Siguiente:** Bloque 8 · Lakeflow Connect, JDBC y APIs REST.

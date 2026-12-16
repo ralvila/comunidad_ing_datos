@@ -15,7 +15,10 @@ python construir_bloque_01_notebook.py       # notebook de teoría del bloque 1
 python construir_bloque_01_pdf.py            # guía teórica PDF (usa figuras_bloque_01.py)
 python construir_bloque_01_ejercicios.py     # cuaderno de ejercicios (pistas + comprobaciones)
 python construir_bloque_01_evaluacion.py     # evaluación + solucionario PDF
-# ... lo mismo para los bloques 02, 03 y 04
+# ... lo mismo para los bloques 02 a 24
+python construir_bloque_25_simulacros.py     # simulacros A, B y C + solucionarios (preguntas_simulacro_*.py)
+python construir_bloque_25_notebook.py       # notebook de verificación de los simulacros A y B
+python construir_bloque_25_pdf.py            # guía del examen (usa figuras_bloque_25.py)
 ```
 
 ## Módulos compartidos

@@ -22,7 +22,7 @@ el += portada("Bloque 5<br/>Consultar archivos e ingesta por lotes", "Guía teó
 el.append(P("Cómo usar esta guía", "h1"))
 el.append(P("Acompaña al notebook <b>B05_teoria_ingesta_batch</b>. Aquí aprendes a leer los archivos crudos de la "
             "zona de aterrizaje y a convertirlos en tablas bronce, primero con recargas completas (CTAS) y después de "
-            "forma incremental con COPY INTO. Es la base de la sección 2 del examen (Development and Ingestion, "
+            "forma incremental con COPY INTO. Es la base de la sección 2 del examen (Data Ingestion and Loading, "
             "21 %), que continúa con Structured Streaming (Bloque 6) y Auto Loader (Bloque 7)."))
 
 el.append(P("1. Archivos en volúmenes", "h1"))

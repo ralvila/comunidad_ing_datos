@@ -33,7 +33,7 @@ nb.md(f"""
 
 ## 🧭 Relación con el examen
 
-* Sección **2 · Development and Ingestion (21 %)**: ingesta incremental y en streaming.
+* Sección **2 · Data Ingestion and Loading (21 %)**: ingesta incremental y en streaming.
 * Sección **3 · Data Transformation and Modeling (22 %)**: procesamiento incremental entre capas (multi-hop).
 * Es la base de los Bloques 7 (Auto Loader), 13 (multi-hop) y 14 (pipelines declarativos).
 

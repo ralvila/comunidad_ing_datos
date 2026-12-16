@@ -33,7 +33,7 @@ nb.md(f"""
 
 ## 🧭 Relación con el examen
 
-* Sección **2 · Development and Ingestion (21 %)**: ingesta por lotes de archivos (CSV, JSON, Parquet, texto),
+* Sección **2 · Data Ingestion and Loading (21 %)**: ingesta por lotes de archivos (CSV, JSON, Parquet, texto),
   `read_files`, `COPY INTO` y metadatos de archivo.
 * Sección **3 · Data Transformation and Modeling (22 %)**: crear la capa bronce con CTAS.
 

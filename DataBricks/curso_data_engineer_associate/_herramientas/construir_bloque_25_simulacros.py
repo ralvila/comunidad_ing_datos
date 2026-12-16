@@ -29,8 +29,8 @@ INSTRUCCIONES = [
 ]
 NOTA = ("Preguntas originales escritas para este curso siguiendo los objetivos de la guía oficial (agosto 2026). "
         "No reproducen preguntas reales del examen ni de simuladores comerciales, y no se repiten entre los tres "
-        "simulacros. Los resultados de código se verificaron con Apache Spark 4.0.1 + Delta Lake y en Databricks "
-        "serverless.")
+        "simulacros. Los resultados de código se verificaron con Apache Spark 4.0.1 + Delta Lake; las preguntas con "
+        "sintaxis exclusiva de Databricks siguen la documentación oficial.")
 
 if __name__ == "__main__":
     for letra, preguntas in SIMULACROS.items():

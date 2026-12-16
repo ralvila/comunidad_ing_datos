@@ -25,7 +25,7 @@ en tablas bronce, con recargas completas (CTAS) o de forma incremental e idempot
 
 ## Secciones del examen relacionadas
 
-* *Development and Ingestion* (21 %): ingesta por lotes de archivos y metadatos de origen.
+* *Data Ingestion and Loading* (21 %): ingesta por lotes de archivos y metadatos de origen.
 * *Data Transformation and Modeling* (22 %): capa bronce.
 
 **Siguiente:** Bloque 6 · Structured Streaming.

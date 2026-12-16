@@ -23,7 +23,7 @@ triggers, modos de salida, agregaciones con *watermark*, *joins* con tablas estÃ
 
 ## Secciones del examen relacionadas
 
-* *Development and Ingestion* (21 %): ingesta incremental y en streaming.
+* *Data Ingestion and Loading* (21 %): ingesta incremental y en streaming.
 * *Data Transformation and Modeling* (22 %): procesamiento incremental entre capas.
 
 **Siguiente:** Bloque 7 Â· Auto Loader.

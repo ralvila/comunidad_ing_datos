@@ -36,7 +36,7 @@ nb.md(f"""
 
 ## 🧭 Relación con el examen
 
-* Sección **2 · Development and Ingestion (21 %)**: ingesta incremental de archivos con Auto Loader, evolución de
+* Sección **2 · Data Ingestion and Loading (21 %)**: ingesta incremental de archivos con Auto Loader, evolución de
   esquema y datos rescatados.
 * Se usa de nuevo en los Bloques 13 (multi-hop) y 14 (pipelines declarativos).
 
