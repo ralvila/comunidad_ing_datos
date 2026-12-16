@@ -1344,3 +1344,53 @@ def plan(df):
 for t in (JOBS, RUNS, TAREAS, VENTAS_SESGO):
     print(f"✅ {t}: {spark.table(t).count()} filas")
 '''
+
+PREP_B21 = '''
+# 🧰 Preparación del Bloque 21: datos de ventas de un año y utilidades para medir archivos y "data skipping"
+from pyspark.sql import functions as F
+
+SIN_AUTO = ("TBLPROPERTIES ('delta.autoOptimize.optimizeWrite' = 'false', "
+            "'delta.autoOptimize.autoCompact' = 'false')")   # así controlamos cuántos archivos se escriben
+
+
+def ventas_df(n=120_000):
+    """n ventas de 2025, deterministas: fecha, id_cliente (1..1000), canal y monto."""
+    return (spark.range(n).select(
+        F.col("id").alias("id_venta"),
+        F.date_add(F.lit("2025-01-01").cast("date"), (F.col("id") % 365).cast("int")).alias("fecha"),
+        ((F.col("id") * 7919) % 1000 + 1).alias("id_cliente"),
+        F.element_at(F.array(F.lit("tienda"), F.lit("web"), F.lit("app")), (F.col("id") % 3 + 1).cast("int"))
+         .alias("canal"),
+        ((F.col("id") * 104729) % 100000 / 100).alias("monto")))
+
+
+def crear_vacia(nombre, extra=""):
+    """Crea (o reemplaza) una tabla Delta vacía con el esquema de ventas, sin optimizaciones automáticas."""
+    spark.sql(f"DROP TABLE IF EXISTS {nombre}")
+    spark.sql(f"""CREATE TABLE {nombre} (id_venta BIGINT, fecha DATE, id_cliente BIGINT, canal STRING,
+                  monto DOUBLE) {extra} {SIN_AUTO}""")
+
+
+def escribir_por_lotes(df, nombre, columna_lote):
+    """Escribe un archivo por cada valor distinto de columna_lote (como cargas sucesivas)."""
+    for (valor,) in df.select(columna_lote).distinct().orderBy(columna_lote).collect():
+        df.filter(F.col(columna_lote) == valor).drop(*[c for c in df.columns if c.startswith("_")]) \\
+          .coalesce(1).write.mode("append").saveAsTable(nombre)
+
+
+def archivos(nombre):
+    """Número de archivos de datos de la tabla (DESCRIBE DETAIL)."""
+    return spark.sql(f"DESCRIBE DETAIL {nombre}").first()["numFiles"]
+
+
+def candidatos(nombre, columna, desde, hasta=None):
+    """Cuántos archivos tendría que leer un filtro `columna BETWEEN desde AND hasta`: Delta guarda el mínimo y el
+    máximo de cada columna por archivo y salta los archivos cuyo rango no se cruza con el filtro."""
+    hasta = desde if hasta is None else hasta
+    rangos = (spark.table(nombre).groupBy(F.col("_metadata.file_name").alias("archivo"))
+              .agg(F.min(columna).alias("minimo"), F.max(columna).alias("maximo")))
+    return rangos.filter((F.col("minimo") <= F.lit(hasta)) & (F.col("maximo") >= F.lit(desde))).count()
+
+
+print("✅ Preparación lista: ventas_df(), crear_vacia(), escribir_por_lotes(), archivos(), candidatos()")
+'''
