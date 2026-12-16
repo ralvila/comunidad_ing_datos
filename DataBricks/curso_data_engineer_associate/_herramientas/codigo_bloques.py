@@ -1081,3 +1081,138 @@ def leer(ruta):
 
 print("✅ Laboratorio de Git en", LAB, "| git:", git("--version") if GIT_DISPONIBLE else "NO disponible")
 '''
+
+PREP_B19 = '''
+# 🧰 Preparación del Bloque 19: carpeta del bundle y un "mini validate" para ver la configuración resuelta
+import copy
+import glob
+import json
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+import yaml   # PyYAML viene instalado en Databricks; en local: pip install pyyaml
+
+if EN_DATABRICKS:   # en tu carpeta de usuario, para poder abrirlo y desplegarlo desde la interfaz
+    from databricks.sdk import WorkspaceClient
+    USUARIO = WorkspaceClient().current_user.me().user_name
+    CARPETA_BUNDLES = Path(f"/Workspace/Users/{USUARIO}/curso_de_bundles")
+else:
+    USUARIO = "ana@empresa.example"
+    CARPETA_BUNDLES = Path(tempfile.gettempdir()) / "curso_de_bundles"
+
+
+def escribir_bundle(carpeta, archivos):
+    """Crea un proyecto de bundle: archivos = {ruta_relativa: contenido}. Borra la carpeta antes."""
+    carpeta = Path(carpeta)
+    shutil.rmtree(carpeta, ignore_errors=True)
+    for ruta, texto in archivos.items():
+        (carpeta / ruta).parent.mkdir(parents=True, exist_ok=True)
+        (carpeta / ruta).write_text(texto.lstrip("\\n"), encoding="utf-8")
+    return sorted(str(p.relative_to(carpeta)) for p in carpeta.rglob("*") if p.is_file())
+
+
+def _fusionar(base, extra):
+    """Fusión profunda de diccionarios (lo de extra gana), como hacen los targets."""
+    for k, v in (extra or {}).items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _fusionar(base[k], v)
+        else:
+            base[k] = copy.deepcopy(v)
+    return base
+
+
+def validar_bundle(carpeta, target=None, variables=None, entorno=None, usuario=None):
+    """Imitación didáctica de `databricks bundle validate`: devuelve la configuración resuelta para un target.
+    Aplica include, targets, variables (con su precedencia), sustituciones ${...} y el modo development.
+    usuario: quién despliega (por defecto, tú)."""
+    usuario = usuario or USUARIO
+    carpeta = Path(carpeta)
+    conf = yaml.safe_load((carpeta / "databricks.yml").read_text())
+    for patron in conf.get("include", []):
+        for archivo in sorted(glob.glob(str(carpeta / patron))):
+            parcial = yaml.safe_load(Path(archivo).read_text()) or {}
+            rel = Path(archivo).parent.relative_to(carpeta)
+            for tipo, recursos in parcial.get("resources", {}).items():   # rutas relativas al archivo
+                for r in recursos.values():
+                    for t in r.get("tasks", []):
+                        if "notebook_task" in t:
+                            t["notebook_task"]["notebook_path"] = os.path.normpath(
+                                str(rel / t["notebook_task"]["notebook_path"]))
+            _fusionar(conf, parcial)
+    targets = conf.get("targets", {})
+    target = target or next((k for k, v in targets.items() if v.get("default")), None)
+    if target not in targets:
+        raise ValueError(f"El target {target!r} no existe. Targets: {sorted(targets)}")
+    t = targets[target]
+    _fusionar(conf.setdefault("resources", {}), t.get("resources"))
+    _fusionar(conf.setdefault("workspace", {}), t.get("workspace"))
+    for clave in ("run_as", "permissions", "presets"):
+        if clave in t:
+            conf[clave] = copy.deepcopy(t[clave])
+    # Variables: --var > BUNDLE_VAR_x > variable-overrides.json > variables del target > default
+    archivo_sobrescritas = carpeta / ".databricks" / "bundle" / target / "variable-overrides.json"
+    sobrescritas = json.loads(archivo_sobrescritas.read_text()) if archivo_sobrescritas.exists() else {}
+    valores = {}
+    for nombre, definicion in conf.get("variables", {}).items():
+        valor = definicion.get("default") if isinstance(definicion, dict) else definicion
+        valor = t.get("variables", {}).get(nombre, valor)
+        valor = sobrescritas.get(nombre, valor)
+        valor = (entorno or {}).get(f"BUNDLE_VAR_{nombre}", valor)
+        valor = (variables or {}).get(nombre, valor)
+        if valor is None:
+            raise ValueError(f"La variable {nombre!r} no tiene valor (ni default ni en el target)")
+        valores[nombre] = valor
+    nombre_corto = usuario.split("@")[0].replace(".", "_")
+    raiz = conf["workspace"].get("root_path", "/Workspace/Users/${workspace.current_user.userName}/.bundle/"
+                                               "${bundle.name}/${bundle.target}")
+    contexto = {"bundle.name": conf["bundle"]["name"], "bundle.target": target,
+                "workspace.current_user.userName": usuario, "workspace.current_user.short_name": nombre_corto,
+                **{f"var.{k}": v for k, v in valores.items()}}
+
+    def sustituir(x):
+        if isinstance(x, dict):
+            return {k: sustituir(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [sustituir(v) for v in x]
+        if isinstance(x, str):
+            for _ in range(3):   # sustituciones anidadas
+                x = re.sub(r"\\$\\{([^}]+)\\}", lambda m: str(contexto.get(m.group(1), m.group(0))), x)
+        return x
+    contexto["workspace.root_path"] = sustituir(raiz)
+    conf = sustituir(conf)
+    conf["workspace"]["root_path"] = contexto["workspace.root_path"]
+    for r in conf["resources"].get("jobs", {}).values():
+        for tarea in r.get("tasks", []):
+            if "notebook_task" in tarea:
+                ruta = tarea["notebook_task"]["notebook_path"]
+                tarea["notebook_task"]["notebook_path"] = contexto["workspace.root_path"] + "/files/" + \\
+                    re.sub(r"\\.(py|ipynb|sql)$", "", ruta)
+    modo = t.get("mode")
+    if modo == "development":    # lo que hace el modo development
+        for tipo in ("jobs", "pipelines"):
+            for r in conf["resources"].get(tipo, {}).values():
+                r["name"] = f"[dev {nombre_corto}] {r.get('name', '')}"
+                if tipo == "jobs":
+                    r.setdefault("tags", {})["dev"] = nombre_corto
+                if tipo == "pipelines":
+                    r["development"] = True
+                for clave in ("schedule", "trigger", "continuous"):
+                    if clave in r:
+                        r[clave]["pause_status"] = "PAUSED"
+    conf["bundle"]["target"], conf["bundle"]["mode"] = target, modo
+    conf.pop("targets", None)
+    conf.pop("include", None)
+    conf["variables"] = valores
+    return conf
+
+
+def cli_disponible():
+    return shutil.which("databricks") is not None
+
+
+print("✅ Preparación lista | bundles en:", CARPETA_BUNDLES, "| CLI de Databricks:",
+      "sí" if cli_disponible() else "no (usa la interfaz o tu computador)")
+'''
