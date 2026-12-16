@@ -1216,3 +1216,131 @@ def cli_disponible():
 print("✅ Preparación lista | bundles en:", CARPETA_BUNDLES, "| CLI de Databricks:",
       "sí" if cli_disponible() else "no (usa la interfaz o tu computador)")
 '''
+
+PREP_B20 = '''
+# 🧰 Preparación del Bloque 20: historial de ejecuciones de jobs (como las tablas del sistema) y datos con sesgo
+import random
+import re
+from datetime import datetime, timedelta
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+spark.conf.set("spark.sql.session.timeZone", "UTC")   # las horas del historial están en UTC
+
+JOBS = tabla(f"{PREFIJO}_jobs")                        # como system.lakeflow.jobs
+RUNS = tabla(f"{PREFIJO}_job_run_timeline")            # como system.lakeflow.job_run_timeline
+TAREAS = tabla(f"{PREFIJO}_job_task_run_timeline")     # como system.lakeflow.job_task_run_timeline (+ error_message)
+VENTAS_SESGO = tabla(f"{PREFIJO}_ventas_sesgo")        # ventas con un cliente que concentra la mitad de las filas
+
+ERRORES = {
+    "oom": ["java.lang.OutOfMemoryError: Java heap space",
+            "[DRIVER_OUT_OF_MEMORY] The driver ran out of memory while collecting results"],
+    "libreria": ["ModuleNotFoundError: No module named 'openpyxl'"],
+    "arranque": ["CLUSTER_ERROR: Cluster failed to start: CLOUD_PROVIDER_LAUNCH_FAILURE"],
+    "permisos": ["[INSUFFICIENT_PERMISSIONS] User does not have SELECT on Table 'ventas.clientes'"],
+    "esquema": ["[UNRESOLVED_COLUMN.WITH_SUGGESTION] A column with name `cliente_id` cannot be resolved"],
+}
+
+
+def _generar_historial():
+    rnd = random.Random(20)
+    jobs = [(101, "ventas_diario"), (102, "inventario_horario"), (103, "clientes_cdc"), (104, "reporte_semanal")]
+    runs, tareas = [], []
+    inicio_mes = datetime(2025, 3, 1)
+    run_id = [5000]
+
+    def fmt(t):
+        return t.strftime("%Y-%m-%d %H:%M:%S")
+
+    def ejecutar(job_id, inicio, disparador, plan):
+        """plan: lista de (task_key, minutos, error o None, reintentos). Las tareas van en serie."""
+        run_id[0] += 1
+        rid = run_id[0]
+        t = inicio
+        estado_run, codigo = "SUCCEEDED", "SUCCESS"
+        for task_key, minutos, error, reintentos in plan:
+            if estado_run != "SUCCEEDED":
+                break
+            for intento in range(reintentos + 1):
+                fin = t + timedelta(minutes=minutos, seconds=rnd.randint(0, 59))
+                transitorio = error in ERRORES["oom"] + ERRORES["arranque"]   # un reintento puede arreglarlo
+                falla = error is not None and (intento == 0 or not transitorio or rnd.random() < 0.5)
+                if error == "TIMEOUT":
+                    tareas.append((job_id, rid, task_key, intento + 1, fmt(t), fmt(fin), "TIMED_OUT",
+                                   "Task timed out after 3600 seconds"))
+                    estado_run, codigo = "TIMED_OUT", "RUN_EXECUTION_ERROR"
+                    break
+                if falla:
+                    tareas.append((job_id, rid, task_key, intento + 1, fmt(t), fmt(fin), "FAILED", error))
+                    t = fin + timedelta(seconds=30)
+                    if intento == reintentos:
+                        estado_run = "FAILED"
+                        codigo = "CLUSTER_ERROR" if error.startswith("CLUSTER_ERROR") else "RUN_EXECUTION_ERROR"
+                    continue
+                tareas.append((job_id, rid, task_key, intento + 1, fmt(t), fmt(fin), "SUCCEEDED", None))
+                t = fin
+                break
+        runs.append((job_id, rid, fmt(inicio), fmt(t), disparador, estado_run, codigo))
+
+    for dia in range(31):
+        d = inicio_mes + timedelta(days=dia)
+        # 101 · ventas_diario: 06:00, tres tareas; desde el día 22 los datos crecen y plata tarda el triple
+        lento = 3 if dia >= 21 else 1
+        error_plata = rnd.choice(ERRORES["oom"]) if dia >= 21 and rnd.random() < 0.5 else None
+        error_bronce = ERRORES["permisos"][0] if dia == 9 else None
+        ejecutar(101, d + timedelta(hours=6), "CRON",
+                 [("bronce", 5, error_bronce, 0), ("plata", 8 * lento, error_plata, 1), ("oro", 3, None, 0)])
+        # 102 · inventario_horario: cada hora; el día 15 de 10:00 a 17:00 falla por una librería que se quitó
+        for hora in range(24):
+            ini = d + timedelta(hours=hora, minutes=5)
+            error = ERRORES["libreria"][0] if dia == 14 and 10 <= hora <= 17 else None
+            if dia == 3 and hora == 2:
+                error = ERRORES["arranque"][0]
+            ejecutar(102, ini, "CRON", [("carga", 2, error, 0)])
+        # 103 · clientes_cdc: llega un archivo 3 veces al día; el día 26 cambió el esquema de origen
+        for hora in (8, 13, 19):
+            ini = d + timedelta(hours=hora, minutes=rnd.randint(0, 40))
+            error = ERRORES["esquema"][0] if dia >= 25 and hora == 19 else None
+            espera = "TIMEOUT" if dia == 11 and hora == 13 else None
+            ejecutar(103, ini, "FILE_ARRIVAL", [("ingesta", 3, espera, 0), ("merge", 4, error, 2)])
+        # 104 · reporte_semanal: los lunes; una ejecución manual extra
+        if d.weekday() == 0:
+            ejecutar(104, d + timedelta(hours=7), "CRON", [("reporte", 12, None, 0)])
+    ejecutar(104, datetime(2025, 3, 19, 15, 30), "ONETIME", [("reporte", 11, None, 0)])
+    return jobs, runs, tareas
+
+
+_jobs, _runs, _tareas = _generar_historial()
+spark.createDataFrame(_jobs, "job_id BIGINT, name STRING").write.mode("overwrite").saveAsTable(JOBS)
+(spark.createDataFrame(_runs, "job_id BIGINT, run_id BIGINT, inicio STRING, fin STRING, trigger_type STRING, "
+                              "result_state STRING, termination_code STRING")
+ .select("job_id", "run_id", F.to_timestamp("inicio").alias("period_start_time"),
+         F.to_timestamp("fin").alias("period_end_time"), "trigger_type", "result_state", "termination_code")
+ .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(RUNS))
+(spark.createDataFrame(_tareas, "job_id BIGINT, job_run_id BIGINT, task_key STRING, attempt_number INT, "
+                                "inicio STRING, fin STRING, result_state STRING, error_message STRING")
+ .select("job_id", "job_run_id", "task_key", "attempt_number", F.to_timestamp("inicio").alias("period_start_time"),
+         F.to_timestamp("fin").alias("period_end_time"), "result_state", "error_message")
+ .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(TAREAS))
+
+# 400 000 ventas: el cliente 1 tiene la mitad de las filas (sesgo); el resto se reparte entre 1 000 clientes
+(spark.range(400_000)
+ .select(F.col("id").alias("id_venta"),
+         F.when(F.col("id") % 2 == 0, F.lit(1)).otherwise(F.col("id") % 1000 + 2).alias("id_cliente"),
+         ((F.col("id") * 7919) % 10000 / 100).alias("monto"))
+ .write.mode("overwrite").option("overwriteSchema", True).saveAsTable(VENTAS_SESGO))
+
+
+def plan(df):
+    """Devuelve como texto el plan físico de un DataFrame (lo que muestra df.explain())."""
+    import contextlib
+    import io
+    salida = io.StringIO()
+    with contextlib.redirect_stdout(salida):
+        df.explain()
+    return salida.getvalue()
+
+
+for t in (JOBS, RUNS, TAREAS, VENTAS_SESGO):
+    print(f"✅ {t}: {spark.table(t).count()} filas")
+'''
