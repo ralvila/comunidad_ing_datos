@@ -90,3 +90,64 @@ JOB_JSON = '''
 '''
 print("Listo: COSTO_VM_USD_HORA, CONFIGS, ONDAS, CLUSTERS, CARGAS, PENDIENTES, JOB_JSON")
 """
+
+PREP_B03 = '''
+# 🧰 Preparación del Bloque 3: pedidos (una fila por pedido) y utilidades
+import time
+from pathlib import Path
+from pyspark.sql import functions as F
+
+pedidos = (spark.read.json(f"{RUTA_LANDING}/pedidos/")
+           .dropDuplicates(["id_pedido"])
+           .select("id_pedido",
+                   F.to_timestamp("fecha_hora").alias("fecha_hora"),
+                   "id_cliente", F.lower("canal").alias("canal"), "estado", "metodo_pago", "descuento",
+                   # total del pedido: suma de cantidad * precio de sus ítems (funciones de orden superior, Bloque 9)
+                   F.round(F.aggregate("items", F.lit(0.0),
+                                       lambda acc, x: acc + x["cantidad"] * x["precio_unitario"]), 2).alias("total")))
+
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/b03"   # carpeta de trabajo (en el volumen del curso)
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+Path(RUTA_SALIDA).mkdir(parents=True, exist_ok=True)
+
+
+def con_reintentos(sql, intentos=5):
+    """Ejecuta una sentencia SQL reintentando si coincide con una optimización automática (serverless)."""
+    for i in range(1, intentos + 1):
+        try:
+            return spark.sql(sql)
+        except Exception as e:
+            if "CONCURRENT" not in str(e).upper() or i == intentos:
+                raise
+            print(f"   ↻ escritura concurrente (intento {i}); reintentando en 3 s...")
+            time.sleep(3)
+
+
+def historial(nombre_tabla, n=20):
+    """Versiones y operaciones de una tabla Delta, de la más antigua a la más reciente."""
+    return (spark.sql(f"DESCRIBE HISTORY {nombre_tabla}")
+            .select("version", "operation", "operationParameters", "operationMetrics")
+            .orderBy("version").limit(n))
+
+
+print("✅ Bloque 3 listo | pedidos:", pedidos.count(), "| RUTA_SALIDA =", RUTA_SALIDA)
+'''
+
+PREP_B04 = '''
+# 🧰 Preparación del Bloque 4: tablas de referencia como vistas temporales y utilidades
+from pyspark.sql import functions as F
+
+
+def esquema(nombre):
+    """Nombre completo de un esquema: catalogo.esquema en Databricks; solo el nombre en local."""
+    return f"{CATALOGO}.{nombre}" if EN_DATABRICKS else nombre
+
+
+(spark.read.option("header", True).option("inferSchema", True).csv(f"{RUTA_LANDING}/clientes/clientes.csv")
+      .dropDuplicates().createOrReplaceTempView("src_clientes"))
+spark.read.json(f"{RUTA_LANDING}/productos/productos.json").createOrReplaceTempView("src_productos")
+(spark.read.json(f"{RUTA_LANDING}/pedidos/").dropDuplicates(["id_pedido"])
+      .withColumn("fecha_hora", F.to_timestamp("fecha_hora")).withColumn("canal", F.lower("canal"))
+      .createOrReplaceTempView("src_pedidos"))
+print("✅ Bloque 4 listo. Vistas temporales: src_clientes, src_productos, src_pedidos")
+'''
