@@ -151,3 +151,61 @@ spark.read.json(f"{RUTA_LANDING}/productos/productos.json").createOrReplaceTempV
       .createOrReplaceTempView("src_pedidos"))
 print("✅ Bloque 4 listo. Vistas temporales: src_clientes, src_productos, src_pedidos")
 '''
+
+PREP_B05 = '''
+# 🧰 Preparación del Bloque 5: carpeta de trabajo y utilidades para mover archivos
+import shutil
+from pathlib import Path
+from pyspark.sql import functions as F
+
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/b05"   # carpeta de trabajo (en el volumen del curso)
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+Path(RUTA_SALIDA).mkdir(parents=True, exist_ok=True)
+
+
+def llegan_archivos(origen, destino, patron="*"):
+    """Simula la llegada de archivos: copia los de `origen` que cumplen `patron` a `destino`."""
+    Path(destino).mkdir(parents=True, exist_ok=True)
+    nuevos = sorted(Path(origen).glob(patron))
+    for f in nuevos:
+        shutil.copy(f, Path(destino) / f.name)
+    return [f.name for f in nuevos]
+
+
+print("✅ Bloque 5 listo | RUTA_LANDING =", RUTA_LANDING, "| RUTA_SALIDA =", RUTA_SALIDA)
+'''
+
+PREP_B06 = '''
+# 🧰 Preparación del Bloque 6: esquema de los pedidos, carpetas de trabajo y utilidades
+import shutil
+from pathlib import Path
+from pyspark.sql import functions as F
+
+ESQUEMA_PEDIDOS = """
+    id_pedido BIGINT, fecha_hora TIMESTAMP, id_cliente BIGINT, canal STRING, id_tienda BIGINT,
+    estado STRING, metodo_pago STRING, descuento DOUBLE,
+    items ARRAY<STRUCT<id_producto: BIGINT, cantidad: BIGINT, precio_unitario: DOUBLE>>
+"""
+RUTA_SALIDA = f"{RUTA_DATOS}/_salidas/b06"      # carpeta de trabajo (en el volumen del curso)
+ENTRADA = f"{RUTA_SALIDA}/entrada"              # aquí "llegan" los archivos que leerá el stream
+CHECKPOINTS = f"{RUTA_SALIDA}/checkpoints"      # un subdirectorio por consulta de streaming
+shutil.rmtree(RUTA_SALIDA, ignore_errors=True)
+Path(ENTRADA).mkdir(parents=True, exist_ok=True)
+
+
+def llegan_archivos(patron, origen=f"{RUTA_LANDING}/pedidos", destino=ENTRADA):
+    """Simula la llegada de archivos: copia los de `origen` que cumplen `patron` a `destino`."""
+    Path(destino).mkdir(parents=True, exist_ok=True)
+    nuevos = sorted(Path(origen).glob(patron))
+    for f in nuevos:
+        shutil.copy(f, Path(destino) / f.name)
+    return [f.name for f in nuevos]
+
+
+def filas_por_lote(query):
+    """Filas leídas en cada micro-lote de una consulta de streaming ya terminada."""
+    return [p["numInputRows"] for p in query.recentProgress if p["numInputRows"] > 0]
+
+
+print("✅ Bloque 6 listo | ENTRADA =", ENTRADA, "| CHECKPOINTS =", CHECKPOINTS)
+'''

@@ -224,7 +224,13 @@ def tabla(encabezados, filas, anchos=None):
     return [t, Spacer(1, 10)]
 
 
+MAX_COL_CODIGO = 98   # caracteres que caben en una línea de código
+
+
 def codigo(texto):
+    for linea in texto.strip("\n").splitlines():
+        if len(linea) > MAX_COL_CODIGO:
+            print(f"⚠️ Línea de código demasiado larga ({len(linea)}): {linea[:60]}...")
     pre = Preformatted(texto.strip("\n"), E["code"])
     t = Table([[pre]], colWidths=[ANCHO_UTIL])
     t.setStyle(TableStyle([

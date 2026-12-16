@@ -83,7 +83,7 @@ el.append(P("Las cláusulas se evalúan en orden. Si varias filas del origen coi
 el.append(SALTO())
 el.append(P("4. Historial, time travel y RESTORE", "h1"))
 el.append(codigo('''
-DESCRIBE HISTORY pedidos;                                   -- versión, operación, usuario, métricas
+DESCRIBE HISTORY pedidos;                      -- versión, operación, usuario, métricas
 SELECT * FROM pedidos VERSION AS OF 3;
 SELECT * FROM pedidos TIMESTAMP AS OF '2026-12-01 10:00:00';
 SELECT * FROM pedidos@v3;
