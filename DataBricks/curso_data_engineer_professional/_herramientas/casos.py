@@ -401,6 +401,36 @@ CASOS = {
              "Full refresh de esa tabla si su origen puede releerse completo; si no, reconstruir desde una copia."),
         ]),
     },
+    10: {
+        "autocdc": ("¿AUTO CDC o MERGE manual?", [
+            ("Un pipeline declarativo recibe el feed de Debezium de 40 tablas y debe mantener SCD 1.", "si",
+             "AUTO CDC: una llamada por tabla, con secuencia, borrados y lápidas resueltos."),
+            ("Un job de Structured Streaming que ya existe y no usa pipelines necesita aplicar CDC.", "no",
+             "AUTO CDC solo existe dentro de pipelines. Ahí sigue valiendo el MERGE en foreachBatch (Bloque 4)."),
+            ("Una corrección puntual: cambiar la ciudad de 3 clientes a mano.", "no",
+             "No es un feed CDC: un UPDATE (fuera del pipeline, sobre la tabla de origen) es lo adecuado."),
+            ("Hace falta SCD 2 con historia solo de la región y del segmento.", "si",
+             "STORED AS SCD TYPE 2 + TRACK HISTORY ON (region, segmento)."),
+        ]),
+        "secuencia": ("¿Qué usar en SEQUENCE BY?", [
+            ("El LSN (número de secuencia del log) que trae cada evento de SQL Server.", "si",
+             "Refleja el orden real de los cambios en la base, aunque los eventos lleguen desordenados."),
+            ("La hora en que el archivo llegó al volumen.", "no",
+             "Los archivos pueden llegar desordenados: un cambio viejo pisaría a uno nuevo."),
+            ("Una marca de tiempo de la base con resolución de segundos y varios cambios por segundo.", "depende",
+             "Usa STRUCT(ts, lsn) o STRUCT(ts, id_evento) para desempatar; con empates el orden es ambiguo."),
+        ]),
+        "snapshot": ("¿CDC desde fotos?", [
+            ("Un ERP antiguo solo exporta la tabla de productos completa cada noche.", "si",
+             "create_auto_cdc_from_snapshot_flow deduce inserciones, cambios y borrados comparando fotos."),
+            ("La base tiene CDC nativo (binlog) disponible.", "no",
+             "Mejor el feed de cambios: menos datos, más latencia baja y conserva cambios intermedios."),
+            ("Hay 3 años de fotos diarias históricas en archivos y quieres reconstruir la historia.", "si",
+             "Con una función como origen que devuelve (DataFrame, versión), procesa las fotos en orden."),
+            ("La foto de 500 millones de filas llega cada 5 minutos.", "depende",
+             "Comparar fotos tan grandes con tanta frecuencia es caro; si el origen puede dar cambios, úsalos."),
+        ]),
+    },
 }
 
 

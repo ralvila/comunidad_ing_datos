@@ -658,3 +658,164 @@ for canal in ("web", "app"):
 print("✅ Preparación lista | ENTRADA =", ENTRADA, "| histórico: 20 pedidos | pipeline:", NOMBRE_PIPELINE)
 print("   llegar_lote(n), ejecutar_pipeline(full_refresh, seleccion, configuracion), borrar_pipeline(), T, TIENDAS")
 '''
+
+PREP_B10 = r'''
+# 🧰 Preparación del Bloque 10: feed CDC de clientes y fotos (snapshots) de productos; pipeline con AUTO CDC
+import json
+from pathlib import Path
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+ENTRADA = f"{RUTA_DATOS}/{PREFIJO}_entrada"
+NOMBRE_PIPELINE = f"curso_dep_{PREFIJO}"
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("clientes_cdc_bronce", "clientes_scd1", "clientes_scd2", "productos_scd2")}
+ESQ_CDC = "id_cliente INT, nombre STRING, ciudad STRING, operacion STRING, secuencia BIGINT"
+ESQ_FOTO = "id_producto INT, nombre STRING, precio DOUBLE"
+CONFIGURACION = {}
+_C = lambda i, op, s, ciudad=None, nombre=None: {"id_cliente": i, "nombre": nombre or f"Cliente {i}",  # noqa: E731
+                                                 "ciudad": ciudad, "operacion": op, "secuencia": s}
+CIUDAD_INICIAL = {1: "Bogotá", 2: "Medellín", 3: "Cali", 4: "Bogotá", 5: "Medellín", 6: "Cali"}
+LOTES_CDC = {
+    1: [_C(i, "INSERT", i, CIUDAD_INICIAL[i]) for i in range(1, 7)] + [
+        _C(2, "UPDATE", 10, "Lima"), _C(3, "UPDATE", 11, "Cali", "Cliente Tres"), _C(4, "DELETE", 12),
+        _C(5, "UPDATE", 13, "Quito")],
+    2: [_C(2, "UPDATE", 8, "Cali"),                 # llega tarde: es anterior al cambio a Lima (10)
+        _C(5, "UPDATE", 20, "Bogotá"), _C(7, "INSERT", 21, "Lima"),
+        _C(4, "UPDATE", 9, "Quito")],                # llega tarde y es anterior al borrado (12)
+    3: [_C(3, "UPDATE", 30, "Medellín", "Cliente Tres"), _C(2, "UPDATE", 31, "Quito", "Cliente Dos"),
+        _C(1, "DELETE", 32)],
+}
+FOTOS = {
+    1: [(1, "Portátil", 1000.0), (2, "Audífonos", 80.0), (3, "Lámpara", 45.0)],
+    2: [(1, "Portátil", 1100.0), (2, "Audífonos", 80.0), (4, "Cojín", 15.0)],             # 3 desaparece, 4 es nuevo
+    3: [(1, "Portátil", 1100.0), (2, "Audífonos", 75.0), (3, "Lámpara", 45.0), (4, "Cojín", 15.0)],
+}
+
+
+def llegar_lote(lote):
+    """Deja en ENTRADA/cdc el lote CDC n y en ENTRADA/productos la foto n del catálogo de productos."""
+    escribir_texto(f"{ENTRADA}/cdc/lote_{lote:03d}.json",
+                   "\n".join(json.dumps(c, ensure_ascii=False) for c in LOTES_CDC[lote]), orden=lote)
+    escribir_texto(f"{ENTRADA}/productos/foto_{lote:03d}.json", "\n".join(
+        json.dumps({"id_producto": i, "nombre": n, "precio": p}, ensure_ascii=False) for i, n, p in FOTOS[lote]))
+    return len(LOTES_CDC[lote]), len(FOTOS[lote])
+
+
+CODIGO_PIPELINE = f"""
+from pyspark import pipelines as dp
+from pyspark.sql import functions as F
+from pyspark.sql.utils import AnalysisException
+
+ENTRADA = "{ENTRADA}"
+
+
+@dp.table(name="{PREFIJO}_clientes_cdc_bronce", comment="Cambios CDC de clientes tal como llegan")
+def clientes_cdc_bronce():
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema("{ESQ_CDC}")
+            .load(ENTRADA + "/cdc"))
+
+
+# SCD tipo 1: solo el estado actual
+dp.create_streaming_table("{PREFIJO}_clientes_scd1")
+dp.create_auto_cdc_flow(
+    target="{PREFIJO}_clientes_scd1", source="{PREFIJO}_clientes_cdc_bronce",
+    keys=["id_cliente"], sequence_by=F.col("secuencia"),
+    apply_as_deletes=F.expr("operacion = 'DELETE'"),
+    except_column_list=["operacion"], stored_as_scd_type=1)
+
+# SCD tipo 2: historia, pero solo cuando cambia la ciudad
+dp.create_streaming_table("{PREFIJO}_clientes_scd2")
+dp.create_auto_cdc_flow(
+    target="{PREFIJO}_clientes_scd2", source="{PREFIJO}_clientes_cdc_bronce",
+    keys=["id_cliente"], sequence_by=F.col("secuencia"),
+    apply_as_deletes=F.expr("operacion = 'DELETE'"),
+    except_column_list=["operacion"], stored_as_scd_type=2,
+    track_history_column_list=["ciudad"])
+
+
+# CDC a partir de fotos completas (snapshots) del catálogo de productos
+def siguiente_foto(ultima_version):
+    v = 1 if ultima_version is None else ultima_version + 1
+    try:
+        df = spark.read.schema("{ESQ_FOTO}").json(f"{{ENTRADA}}/productos/foto_{{v:03d}}.json")
+        df.limit(1).collect()
+        return df, v
+    except AnalysisException:
+        return None                      # no hay foto nueva
+
+
+dp.create_streaming_table("{PREFIJO}_productos_scd2")
+dp.create_auto_cdc_from_snapshot_flow(
+    target="{PREFIJO}_productos_scd2", source=siguiente_foto, keys=["id_producto"], stored_as_scd_type=2)
+"""
+ARCHIVOS = {"transformaciones.py": CODIGO_PIPELINE}
+
+
+def _scd2_desde_eventos(eventos, rastreadas):
+    """Historia SCD2 (como AUTO CDC) a partir de todos los eventos de una clave, ordenados por secuencia."""
+    versiones, actual = [], None
+    for e in sorted(eventos, key=lambda e: e["secuencia"]):
+        if e["operacion"] == "DELETE":
+            if actual:
+                actual["__END_AT"] = e["secuencia"]
+                actual = None
+            continue
+        if actual and all(actual[c] == e[c] for c in rastreadas):
+            actual["nombre"], actual["secuencia"] = e["nombre"], e["secuencia"]   # sin historia: en su sitio
+            continue
+        if actual:
+            actual["__END_AT"] = e["secuencia"]
+        actual = {"id_cliente": e["id_cliente"], "nombre": e["nombre"], "ciudad": e["ciudad"],
+                  "secuencia": e["secuencia"], "__START_AT": e["secuencia"], "__END_AT": None}
+        versiones.append(actual)
+    return versiones
+
+
+def emular(full_refresh=False, seleccion=None, config=None):
+    """Solo en local: reproduce con Spark normal el resultado de AUTO CDC (que solo existe en Databricks)."""
+    archivos = sorted(Path(f"{ENTRADA}/cdc").glob("*.json"))
+    bronce = spark.read.schema(ESQ_CDC).json([str(a) for a in archivos])
+    bronce.write.mode("overwrite").saveAsTable(T["clientes_cdc_bronce"])
+    eventos = [r.asDict() for r in bronce.collect()]
+    por_clave = {}
+    for e in eventos:
+        por_clave.setdefault(e["id_cliente"], []).append(e)
+    scd1 = []
+    for k, evs in por_clave.items():
+        u = max(evs, key=lambda e: e["secuencia"])
+        if u["operacion"] != "DELETE":
+            scd1.append((k, u["nombre"], u["ciudad"], u["secuencia"]))
+    spark.createDataFrame(scd1, "id_cliente INT, nombre STRING, ciudad STRING, secuencia BIGINT") \
+         .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T["clientes_scd1"])
+    scd2 = [v for evs in por_clave.values() for v in _scd2_desde_eventos(evs, ["ciudad"])]
+    spark.createDataFrame([(v["id_cliente"], v["nombre"], v["ciudad"], v["secuencia"], v["__START_AT"], v["__END_AT"])
+                           for v in scd2],
+                          "id_cliente INT, nombre STRING, ciudad STRING, secuencia BIGINT, __START_AT BIGINT, "
+                          "__END_AT BIGINT").write.mode("overwrite").option("overwriteSchema", "true") \
+         .saveAsTable(T["clientes_scd2"])
+    # Productos desde fotos: cada versión v compara la foto con la anterior
+    filas, abiertas = [], {}
+    for v in range(1, 100):
+        ruta = Path(f"{ENTRADA}/productos/foto_{v:03d}.json")
+        if not ruta.exists():
+            break
+        foto = {r["id_producto"]: r for r in map(json.loads, ruta.read_text(encoding="utf-8").splitlines())}
+        for k in list(abiertas):
+            if k not in foto or (foto[k]["nombre"], foto[k]["precio"]) != (abiertas[k][1], abiertas[k][2]):
+                abiertas[k][4] = v
+                del abiertas[k]
+        for k, r in foto.items():
+            if k not in abiertas:
+                fila = [k, r["nombre"], r["precio"], v, None]
+                filas.append(fila)
+                abiertas[k] = fila
+    spark.createDataFrame([tuple(f) for f in filas],
+                          "id_producto INT, nombre STRING, precio DOUBLE, __START_AT BIGINT, __END_AT BIGINT") \
+         .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T["productos_scd2"])
+''' + PIPELINE_COMUN + r'''
+borrar_pipeline()
+for sub in ("cdc", "productos"):
+    Path(f"{ENTRADA}/{sub}").mkdir(parents=True, exist_ok=True)
+print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
+print("   llegar_lote(1|2|3), LOTES_CDC, FOTOS, ejecutar_pipeline(...), borrar_pipeline(), T")
+'''
