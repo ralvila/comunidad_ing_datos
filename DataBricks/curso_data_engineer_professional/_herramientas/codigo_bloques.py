@@ -1507,3 +1507,179 @@ borrar_todo()
 print("✅ Preparación lista | job:", JOB["name"], "con", len(JOB["tasks"]), "tareas")
 print("   JOB, Motor(job).ejecutar(parametros) / .reparar(), MOTOR_FALLOS, orden_topologico, tareas_hoja, T")
 '''
+
+PREP_B15 = r'''
+# 🧰 Preparación del Bloque 15: historial de ejecuciones con la forma de la API de Jobs, eventos de un pipeline,
+# un motor de alertas y un perfilador de tablas
+import json
+from datetime import datetime, timedelta, timezone
+from pyspark.sql import functions as F
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("pedidos", "perfil_metricas", "perfil_deriva")}
+_T0 = datetime(2026, 6, 1, 11, 0, tzinfo=timezone.utc)          # 06:00 en Bogotá
+_ms = lambda d: int(d.timestamp() * 1000)                        # noqa: E731
+JOBS = {101: "ventas_diarias", 102: "ingesta_6h"}
+
+
+def _corridas():
+    corridas = []
+    for i in range(30):                                          # job 101: una vez al día
+        inicio = _T0 + timedelta(days=i)
+        falla = i in (11, 12)
+        dur = (1900 if i == 19 else 600 + (i * 37) % 120) * 1000
+        tareas = [{"task_key": "ingestar", "run_id": (1010000 + i) * 10 + 1, "state": {"result_state": "SUCCESS"}, "attempt_number": 0,
+                   "execution_duration": dur // 3},
+                  {"task_key": "transformar", "run_id": (1010000 + i) * 10 + 2, "state": {"result_state": "FAILED" if falla else "SUCCESS"},
+                   "attempt_number": 1 if falla else 0, "execution_duration": dur // 2},
+                  {"task_key": "publicar", "run_id": (1010000 + i) * 10 + 3, "state": {"result_state": "UPSTREAM_FAILED" if falla else "SUCCESS"},
+                   "attempt_number": 0, "execution_duration": 0 if falla else dur // 6}]
+        corridas.append({"job_id": 101, "run_id": 1010000 + i, "run_name": JOBS[101], "trigger": "PERIODIC",
+                         "start_time": _ms(inicio), "end_time": _ms(inicio) + dur, "run_duration": dur,
+                         "state": {"life_cycle_state": "TERMINATED", "result_state": "FAILED" if falla else "SUCCESS",
+                                   "state_message": "Task transformar failed" if falla else ""},
+                         "tasks": tareas})
+    for i in range(120):                                         # job 102: cada 6 horas
+        inicio = _T0 + timedelta(hours=6 * i)
+        estado = "TIMEDOUT" if i % 37 == 5 else "SUCCESS"
+        dur = (3600 if estado == "TIMEDOUT" else 240 + (i * 53) % 90) * 1000
+        corridas.append({"job_id": 102, "run_id": 1020000 + i, "run_name": JOBS[102],
+                         "trigger": "PERIODIC" if i % 10 else "ONE_TIME",
+                         "start_time": _ms(inicio), "end_time": _ms(inicio) + dur, "run_duration": dur,
+                         "state": {"life_cycle_state": "TERMINATED", "result_state": estado,
+                                   "state_message": "Run timed out" if estado == "TIMEDOUT" else ""},
+                         "tasks": [{"task_key": "cargar", "run_id": (1020000 + i) * 10 + 1, "state": {"result_state": estado}, "attempt_number": 0,
+                                    "execution_duration": dur}]})
+    return corridas
+
+
+CORRIDAS = _corridas()
+# runs/get-output se llama con el run_id de la TAREA (en jobs de varias tareas)
+SALIDAS = {t["run_id"]: {"error": "[UNRESOLVED_COLUMN] A column `monto_total` cannot be resolved. Did you mean `monto`?",
+                         "error_trace": "AnalysisException: [UNRESOLVED_COLUMN] ... at transformar, line 42",
+                         "metadata": {"task_key": t["task_key"], "job_id": r["job_id"]}}
+           for r in CORRIDAS for t in r["tasks"] if t["state"]["result_state"] == "FAILED"}
+EVENTOS_PIPELINE = [
+    {"timestamp": "2026-06-10T06:00:00Z", "level": "INFO", "event_type": "update_progress", "message": "Update RUNNING"},
+    {"timestamp": "2026-06-10T06:03:10Z", "level": "WARN", "event_type": "flow_progress",
+     "message": "Expectation monto_positivo failed for 37 records"},
+    {"timestamp": "2026-06-10T06:04:00Z", "level": "ERROR", "event_type": "flow_progress",
+     "message": "Flow pedidos_plata failed: EXPECTATION_VIOLATION id_informado"},
+    {"timestamp": "2026-06-10T06:04:05Z", "level": "ERROR", "event_type": "update_progress", "message": "Update FAILED"},
+    {"timestamp": "2026-06-11T06:00:00Z", "level": "INFO", "event_type": "update_progress", "message": "Update COMPLETED"},
+]
+USAR_API_REAL = False          # en Databricks, True consulta tu workspace en lugar de los datos del curso
+
+
+def api_get(ruta, **params):
+    """GET a la API REST. En local (o con USAR_API_REAL = False) responde con datos del curso con la misma forma."""
+    if EN_DATABRICKS and USAR_API_REAL:
+        from databricks.sdk import WorkspaceClient
+        return WorkspaceClient().api_client.do("GET", ruta, query=params)
+    if ruta == "/api/2.2/jobs/runs/list":
+        limite = min(int(params.get("limit", 20)), 25)           # la API devuelve como mucho 25 por página
+        filas = sorted([r for r in CORRIDAS if "job_id" not in params or r["job_id"] == int(params["job_id"])],
+                       key=lambda r: -r["start_time"])
+        desde = int(params.get("page_token") or 0)
+        pagina = filas[desde:desde + limite]
+        if not params.get("expand_tasks"):
+            pagina = [{k: v for k, v in r.items() if k != "tasks"} for r in pagina]
+        resp = {"runs": pagina, "has_more": desde + limite < len(filas)}
+        if resp["has_more"]:
+            resp["next_page_token"] = str(desde + limite)
+        return resp
+    if ruta == "/api/2.2/jobs/runs/get":
+        return next(r for r in CORRIDAS if r["run_id"] == int(params["run_id"]))
+    if ruta == "/api/2.2/jobs/runs/get-output":
+        rid = int(params["run_id"])
+        if any(r["run_id"] == rid and len(r["tasks"]) > 1 for r in CORRIDAS):
+            raise ValueError("INVALID_PARAMETER_VALUE: Retrieving the output of runs with multiple tasks is not "
+                             "supported. Please retrieve the output of each individual task run instead.")
+        return SALIDAS.get(rid, {"notebook_output": {"result": "OK"}})
+    if ruta.startswith("/api/2.0/pipelines/") and ruta.endswith("/events"):
+        return {"events": EVENTOS_PIPELINE}
+    raise ValueError(f"Ruta no emulada: {ruta}")
+
+
+class Alerta:
+    """Como una alerta de Databricks SQL: consulta, valor (primera fila o agregación), operador, umbral, estados
+    OK / TRIGGERED / ERROR, estado para resultado vacío, aviso al volver a OK y renotificación."""
+    OPS = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b, "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
+           "==": lambda a, b: a == b, "!=": lambda a, b: a != b}
+
+    def __init__(self, nombre, sql, columna, operador, umbral, agregacion=None, estado_vacio="OK",
+                 notificar_al_volver=False, renotificar=False):
+        self.nombre, self.sql, self.columna, self.operador, self.umbral = nombre, sql, columna, operador, umbral
+        self.agregacion, self.estado_vacio = agregacion, estado_vacio
+        self.notificar_al_volver, self.renotificar = notificar_al_volver, renotificar
+        self.estado, self.historial, self.notificaciones = "OK", [], []
+
+    def evaluar(self, **parametros):
+        anterior = self.estado
+        try:
+            df = spark.sql(self.sql.format(**parametros))
+            if df.isEmpty():
+                valor, nuevo = None, self.estado_vacio
+            else:
+                if self.agregacion:
+                    valor = df.agg(getattr(F, self.agregacion)(self.columna)).first()[0]
+                else:
+                    valor = df.first()[self.columna]
+                nuevo = "TRIGGERED" if self.OPS[self.operador](valor, self.umbral) else "OK"
+        except Exception as e:
+            valor, nuevo = str(e)[:60], "ERROR"
+        self.estado = nuevo
+        self.historial.append((parametros, valor, nuevo))
+        if nuevo in ("TRIGGERED", "ERROR") and (anterior != nuevo or self.renotificar):
+            self.notificaciones.append((parametros, nuevo, valor))
+        elif nuevo == "OK" and anterior != "OK" and self.notificar_al_volver:
+            self.notificaciones.append((parametros, "OK", valor))
+        return nuevo
+
+
+def _crear_pedidos():
+    (spark.range(1, 3001).select(
+        F.col("id").alias("id_pedido"),
+        F.expr("date_add(DATE'2026-06-01', CAST((id - 1) % 10 AS INT))").alias("fecha"),
+        F.when((F.col("id") % 10 == 7) & (F.col("id") % 3 == 0), None)          # el 7 de junio pierde correos
+         .otherwise(F.concat(F.lit("c"), F.col("id").cast("string"), F.lit("@x.com"))).alias("email"),
+        F.when(F.col("id") % 10 == 4, F.col("id") % 50 + 900)                    # el 4 de junio los montos se disparan
+         .otherwise(F.col("id") % 50 + 20).cast("double").alias("monto"))
+     .write.mode("overwrite").saveAsTable(T["pedidos"]))
+
+
+def perfilar(tabla_origen, columna_tiempo, columnas):
+    """Como data profiling (perfil TimeSeries): métricas por ventana diaria y deriva frente a la ventana anterior."""
+    df = spark.table(tabla_origen)
+    filas = []
+    for c in columnas:
+        agg = (df.groupBy(F.col(columna_tiempo).alias("ventana"))
+               .agg(F.count("*").alias("filas"), (F.sum(F.col(c).isNull().cast("int")) / F.count("*")).alias("frac_nulos"),
+                    F.countDistinct(c).alias("distintos"),
+                    (F.avg(c) if dict(df.dtypes)[c] in ("double", "bigint", "int") else F.lit(None).cast("double"))
+                    .alias("media"))
+               .withColumn("columna", F.lit(c)))
+        filas.append(agg)
+    metricas = filas[0]
+    for x in filas[1:]:
+        metricas = metricas.unionByName(x)
+    metricas.write.mode("overwrite").saveAsTable(T["perfil_metricas"])
+    from pyspark.sql.window import Window
+    w = Window.partitionBy("columna").orderBy("ventana")
+    (spark.table(T["perfil_metricas"])
+     .withColumn("delta_frac_nulos", F.col("frac_nulos") - F.lag("frac_nulos").over(w))
+     .withColumn("delta_media", F.col("media") - F.lag("media").over(w))
+     .withColumn("_previa", F.lag("ventana").over(w)).filter("_previa IS NOT NULL").drop("_previa")
+     .write.mode("overwrite").saveAsTable(T["perfil_deriva"]))
+    return spark.table(T["perfil_metricas"])
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+borrar_todo()
+_crear_pedidos()
+print("✅ Preparación lista |", len(CORRIDAS), "ejecuciones de", len(JOBS), "jobs")
+print("   api_get(ruta, **params), Alerta(...), perfilar(tabla, columna_tiempo, columnas), JOBS, T")
+'''

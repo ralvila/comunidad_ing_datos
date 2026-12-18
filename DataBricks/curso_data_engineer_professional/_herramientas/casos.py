@@ -608,6 +608,44 @@ CASOS = {
              "lugar de pandas."),
         ]),
     },
+    15: {
+        "herramienta": ("¿interfaz, API o tablas de sistema?", [
+            ("Quieres ver de un vistazo qué tarea de un job falla más a menudo este mes.", "si",
+             "La vista de matriz de la página del job muestra el estado de cada tarea en cada ejecución."),
+            ("Un script de guardia debe revisar cada mañana las ejecuciones fallidas de 300 jobs.", "si",
+             "Jobs API (runs/list con paginación, runs/get-output) o el SDK; o mejor una consulta a "
+             "system.lakeflow (Bloque 16)."),
+            ("Llamas a runs/list una vez y asumes que tienes todas las ejecuciones.", "no",
+             "La API pagina (has_more, next_page_token). Recorre todas las páginas o usa el SDK, que pagina solo."),
+            ("Necesitas el mensaje de error de la tarea que falló.", "si",
+             "runs/get para el run_id de la tarea y runs/get-output para error y error_trace."),
+            ("Quieres el costo en dólares de cada ejecución.", "no",
+             "La API de Jobs no da costos: usa system.billing.usage con list_prices (Bloque 16)."),
+        ]),
+        "alertas": ("¿cómo configuro la alerta?", [
+            ("Avisar si la tasa de fallos de los jobs de las últimas 24 h supera el 10 %.", "si",
+             "Alerta SQL sobre una consulta a las tablas de sistema, condición > 0.10, programada cada hora."),
+            ("La consulta de la alerta a veces no devuelve filas porque no hubo ejecuciones.", "depende",
+             "Elige el estado para resultado vacío: OK si no correr es normal, TRIGGERED si debería haber corrido."),
+            ("El equipo recibe 24 correos al día por la misma alerta disparada.", "no",
+             "Sin renotificación solo se avisa al cambiar de estado; usa la frecuencia de notificación con cuidado."),
+            ("Quieres saber cuándo se resolvió el problema.", "si",
+             "Activa la notificación al volver a OK."),
+            ("Una alerta debe decidir si un job publica o no el informe.", "si",
+             "Una tarea SQL alert dentro del job permite ramificar según el resultado de la alerta."),
+        ]),
+        "calidad": ("¿qué monitoreo de calidad?", [
+            ("Quieres saber si alguna de las 400 tablas de un esquema dejó de actualizarse.", "si",
+             "Anomaly detection a nivel de esquema: aprende la frecuencia de cada tabla y marca las atrasadas "
+             "(freshness) o con pocas filas (completeness)."),
+            ("Quieres la evolución diaria de nulos y la media de una columna crítica.", "si",
+             "Data profiling con perfil TimeSeries: tablas de métricas de perfil y de deriva y un tablero."),
+            ("Pones un perfil de data profiling en cada una de las 400 tablas para vigilar su frescura.", "no",
+             "Caro e innecesario: la frescura y completitud las vigila anomaly detection por esquema."),
+            ("Una regla de negocio exacta (monto > 0) debe impedir que entren filas malas.", "no",
+             "Eso no es monitoreo: es una expectation en el pipeline (Bloque 11) o una restricción CHECK."),
+        ]),
+    },
 }
 
 
