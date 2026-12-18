@@ -431,6 +431,60 @@ CASOS = {
              "Comparar fotos tan grandes con tanta frecuencia es caro; si el origen puede dar cambios, úsalos."),
         ]),
     },
+    11: {
+        "accion": ("¿expect, drop o fail?", [
+            ("El 3 % de los pedidos llega con el correo mal escrito, pero el pedido es válido y se debe facturar.",
+             "si", "expect (solo avisar): la fila sigue y la métrica queda en el event log para seguir la tendencia."),
+            ("Un pedido sin id_pedido rompería el MERGE de la capa oro y duplicaría ventas.", "si",
+             "expect_or_fail: es mejor detener la actualización que publicar cifras falsas. Se corrige el origen y "
+             "se relanza."),
+            ("Usas expect_or_fail para filtrar montos negativos que llegan a diario.", "no",
+             "Un error que llega todos los días no es excepcional: con fail el pipeline se cae a diario. Usa "
+             "expect_or_drop y, si importa, una cuarentena."),
+            ("Pones expect_or_drop en una regla que falla en el 40 % de las filas.", "depende",
+             "Puede que la regla esté mal o que el origen tenga un problema grave. Descartar en silencio el 40 % "
+             "esconde el problema: revisa la tendencia y considera fail o una alerta."),
+            ("Quieres que una sola expectativa cubra 12 reglas con nombres distintos.", "si",
+             "expect_all / expect_all_or_drop / expect_all_or_fail reciben un diccionario nombre → condición, y "
+             "cada regla tiene su propia métrica."),
+        ]),
+        "cuarentena": ("¿cuarentena o simplemente descartar?", [
+            ("Los pedidos rechazados se corrigen a mano y se vuelven a cargar.", "si",
+             "Una tabla de cuarentena con la condición inversa (y el motivo) conserva lo descartado para corregirlo."),
+            ("Las filas basura (bots, pruebas) no le interesan a nadie.", "no",
+             "Con expect_or_drop basta; el event log ya guarda cuántas se descartaron."),
+            ("Auditoría exige saber por qué se descartó cada fila.", "si",
+             "El event log solo da conteos, no las filas. La cuarentena con una columna de reglas fallidas es la "
+             "evidencia por fila."),
+            ("Escribes la cuarentena con una condición distinta de la de plata.", "no",
+             "Si no es exactamente la inversa, hay filas que se pierden (ni plata ni cuarentena) o se duplican. "
+             "Genera las dos a partir del mismo diccionario de reglas."),
+        ]),
+        "eventlog": ("¿lo busco en el event log?", [
+            ("¿Cuántas filas descartó la regla moneda_valida la semana pasada?", "si",
+             "Eventos flow_progress: details:flow_progress.data_quality.expectations tiene passed y failed por regla."),
+            ("¿Qué filas concretas descartó moneda_valida?", "no",
+             "El event log guarda métricas, no filas. Para eso hace falta una cuarentena."),
+            ("¿Por qué falló la actualización de anoche?", "si",
+             "Filtra level = 'ERROR' (o event_type = 'update_progress' con estado FAILED) y lee message y error."),
+            ("¿Quién cambió la configuración del pipeline?", "si",
+             "Los eventos user_action registran quién hizo qué (iniciar, cambiar, borrar)."),
+            ("Quieres un tablero del costo en dólares de cada pipeline.", "depende",
+             "El event log da duración y backlog, pero el costo está en system.billing.usage (Bloque 16)."),
+        ]),
+        "monitoreo": ("¿cómo vigilo la salud del pipeline?", [
+            ("Quieres un aviso si el porcentaje de descartes pasa del 5 %.", "si",
+             "Consulta el event log (o una vista sobre él) y crea una alerta de Databricks SQL sobre ese porcentaje."),
+            ("Revisas a mano la interfaz del pipeline cada mañana.", "no",
+             "No escala. Automatiza con notificaciones del pipeline (fallo) y alertas SQL sobre el event log."),
+            ("El pipeline nunca falla pero las ventas de oro bajaron un 30 % sin motivo de negocio.", "depende",
+             "Puede ser un aumento de descartes: mira failed_records por regla en el event log antes de culpar al "
+             "negocio."),
+            ("Necesitas el event log desde otro workspace o con permisos para otro equipo.", "si",
+             "Publica el event log como tabla en Unity Catalog (configuración event_log del pipeline) y da permisos "
+             "sobre esa tabla."),
+        ]),
+    },
 }
 
 

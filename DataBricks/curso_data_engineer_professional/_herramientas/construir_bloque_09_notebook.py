@@ -288,7 +288,7 @@ empieza desde el principio de su carpeta. Por eso conviene `create_streaming_tab
 print(f"""
 @dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_marketplace")
 def flujo_marketplace():
-    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema(ESQUEMA)
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema(ESQ_PEDIDOS)
             .load(ENTRADA + "/marketplace").withColumn("canal", F.lit("marketplace")))
 """)
 ''')

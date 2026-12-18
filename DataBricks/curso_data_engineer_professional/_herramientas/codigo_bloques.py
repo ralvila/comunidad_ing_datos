@@ -541,7 +541,7 @@ ENTRADA = f"{RUTA_DATOS}/{PREFIJO}_entrada"
 TIENDAS = tabla(f"{PREFIJO}_tiendas")            # dimensión fuera del pipeline
 NOMBRE_PIPELINE = f"curso_dep_{PREFIJO}"
 T = {n: tabla(f"{PREFIJO}_{n}") for n in ("pedidos_bronce", "pedidos_plata", "ventas_ciudad")}
-ESQUEMA = "id_pedido BIGINT, ts TIMESTAMP, id_tienda INT, monto DOUBLE"
+ESQ_PEDIDOS = "id_pedido BIGINT, ts TIMESTAMP, id_tienda INT, monto DOUBLE"
 CONFIGURACION = {"curso.monto_minimo": "0"}
 
 
@@ -567,7 +567,7 @@ from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
 ENTRADA = "{ENTRADA}"
-ESQUEMA = "{ESQUEMA}"
+ESQ_PEDIDOS = "{ESQ_PEDIDOS}"
 MINIMO = float(spark.conf.get("curso.monto_minimo", "0"))      # parámetro del pipeline
 
 # Bronce: UNA streaming table que reciben TRES flujos
@@ -576,19 +576,19 @@ dp.create_streaming_table("{PREFIJO}_pedidos_bronce", comment="Pedidos de la web
 
 @dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_web")
 def flujo_web():
-    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema(ESQUEMA)
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema(ESQ_PEDIDOS)
             .load(ENTRADA + "/web").withColumn("canal", F.lit("web")))
 
 
 @dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_app")
 def flujo_app():
     return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "csv").option("header", "true")
-            .schema(ESQUEMA).load(ENTRADA + "/app").withColumn("canal", F.lit("app")))
+            .schema(ESQ_PEDIDOS).load(ENTRADA + "/app").withColumn("canal", F.lit("app")))
 
 
 @dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_historico", once=True)
 def flujo_historico():                     # carga única (backfill): solo corre una vez o en un full refresh
-    return spark.read.schema(ESQUEMA).json(ENTRADA + "/historico").withColumn("canal", F.lit("historico"))
+    return spark.read.schema(ESQ_PEDIDOS).json(ENTRADA + "/historico").withColumn("canal", F.lit("historico"))
 
 
 # Plata: streaming table con expectativas (procesa cada pedido una sola vez)
@@ -625,12 +625,12 @@ def emular(full_refresh=False, seleccion=None, config=None):
     if reiniciar("pedidos_bronce") or "bronce" not in _ESTADO:
         _ESTADO["bronce"] = set()
         spark.sql(f"DROP TABLE IF EXISTS {T['pedidos_bronce']}")
-        (spark.read.schema(ESQUEMA).json(f"{ENTRADA}/historico").withColumn("canal", F.lit("historico"))
+        (spark.read.schema(ESQ_PEDIDOS).json(f"{ENTRADA}/historico").withColumn("canal", F.lit("historico"))
          .write.saveAsTable(T["pedidos_bronce"]))
     for canal, fmt in (("web", "json"), ("app", "csv")):
         for f in sorted(Path(f"{ENTRADA}/{canal}").glob(f"*.{fmt}")):
             if str(f) not in _ESTADO["bronce"]:
-                lector = spark.read.schema(ESQUEMA)
+                lector = spark.read.schema(ESQ_PEDIDOS)
                 df = lector.json(str(f)) if fmt == "json" else lector.option("header", True).csv(str(f))
                 df.withColumn("canal", F.lit(canal)).write.mode("append").saveAsTable(T["pedidos_bronce"])
                 _ESTADO["bronce"].add(str(f))
@@ -818,4 +818,151 @@ for sub in ("cdc", "productos"):
     Path(f"{ENTRADA}/{sub}").mkdir(parents=True, exist_ok=True)
 print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
 print("   llegar_lote(1|2|3), LOTES_CDC, FOTOS, ejecutar_pipeline(...), borrar_pipeline(), T")
+'''
+
+PREP_B11 = r'''
+# 🧰 Preparación del Bloque 11: pedidos con problemas de calidad; pipeline con expectations y cuarentena
+import json
+from datetime import datetime
+from pathlib import Path
+from pyspark.sql import functions as F
+
+ENTRADA = f"{RUTA_DATOS}/{PREFIJO}_entrada"
+NOMBRE_PIPELINE = f"curso_dep_{PREFIJO}"
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("pedidos_bronce", "pedidos_plata", "pedidos_cuarentena", "ventas_moneda")}
+ESQ_PEDIDOS = "id_pedido BIGINT, ts TIMESTAMP, monto DOUBLE, moneda STRING, email STRING"
+CONFIGURACION = {"curso.modo_id": "fail"}
+REGLAS = {                                   # nombre → condición que debe cumplir un pedido válido
+    "monto_positivo": "monto > 0",
+    "moneda_valida": "moneda IN ('COP', 'USD', 'PEN')",
+}
+REGLA_AVISO = ("email_con_arroba", "coalesce(email, '') LIKE '%@%'")
+REGLA_ID = ("id_informado", "id_pedido IS NOT NULL")
+
+
+def llegar_lote(lote, con_id_nulo=False):
+    """Lote n: 20 pedidos con algunos montos negativos, monedas no válidas y correos sin @."""
+    filas = []
+    for k in range(1, 21):
+        filas.append({"id_pedido": None if (con_id_nulo and k == 20) else lote * 100 + k,
+                      "ts": f"2026-06-{lote:02d} 10:{k:02d}:00",
+                      "monto": -10.0 if k % 9 == 0 else float(10 * k + lote),
+                      "moneda": "EUR" if k % 7 == 0 else ["COP", "USD", "PEN"][k % 3],
+                      "email": f"cliente{k}correo.com" if k % 5 == 0 else f"cliente{k}@correo.com"})
+    escribir_texto(f"{ENTRADA}/pedidos/lote_{lote:03d}.json", "\n".join(json.dumps(f) for f in filas), orden=lote)
+    return len(filas)
+
+
+CODIGO_PIPELINE = f"""
+from pyspark import pipelines as dp
+from pyspark.sql import functions as F
+
+REGLAS = {REGLAS!r}
+REGLA_AVISO = {REGLA_AVISO!r}
+REGLA_ID = {REGLA_ID!r}
+MODO_ID = spark.conf.get("curso.modo_id", "fail")          # 'fail' o 'drop'
+TODAS = " AND ".join(f"({{c}})" for c in [*REGLAS.values(), REGLA_ID[1]])
+
+
+@dp.table(name="{PREFIJO}_pedidos_bronce", comment="Pedidos tal como llegan")
+def pedidos_bronce():
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema("{ESQ_PEDIDOS}")
+            .load("{ENTRADA}/pedidos"))
+
+
+def _plata():
+    return spark.readStream.table("{PREFIJO}_pedidos_bronce")
+
+
+# Plata: un aviso (expect), reglas que descartan (expect_all_or_drop) y una regla crítica (fail o drop)
+_plata = dp.expect(*REGLA_AVISO)(_plata)
+_plata = dp.expect_all_or_drop(REGLAS)(_plata)
+_plata = (dp.expect_or_fail if MODO_ID == "fail" else dp.expect_or_drop)(*REGLA_ID)(_plata)
+dp.table(name="{PREFIJO}_pedidos_plata", comment="Pedidos válidos")(_plata)
+
+
+# Cuarentena: lo que plata descarta, con el motivo, para revisarlo y corregirlo
+@dp.table(name="{PREFIJO}_pedidos_cuarentena", comment="Pedidos que no cumplen las reglas")
+def pedidos_cuarentena():
+    fallidas = F.filter(F.array(*[F.when(~F.expr(c), F.lit(n)) for n, c in [*REGLAS.items(), REGLA_ID]]),
+                        lambda x: x.isNotNull())
+    return (spark.readStream.table("{PREFIJO}_pedidos_bronce")
+            .filter(f"NOT ({{TODAS}})").withColumn("reglas_fallidas", fallidas))
+
+
+@dp.materialized_view(name="{PREFIJO}_ventas_moneda")
+def ventas_moneda():
+    return (spark.read.table("{PREFIJO}_pedidos_plata").groupBy("moneda")
+            .agg(F.count("*").alias("pedidos"), F.round(F.sum("monto"), 2).alias("ventas")))
+"""
+ARCHIVOS = {"transformaciones.py": CODIGO_PIPELINE}
+EVENTOS_LOCAL = tabla(f"{PREFIJO}_event_log_local")
+_ESQ_EXP = "array<struct<name: string, dataset: string, passed_records: bigint, failed_records: bigint>>"
+
+
+def emular(full_refresh=False, seleccion=None, config=None):
+    """Solo en local: reproduce el pipeline y escribe un event log con la misma forma que el de Databricks."""
+    modo = config["curso.modo_id"]
+    vistos = _ESTADO.setdefault("archivos", set())
+    nuevos = [str(f) for f in sorted(Path(f"{ENTRADA}/pedidos").glob("*.json")) if str(f) not in vistos]
+    if not nuevos:
+        lote = spark.createDataFrame([], ESQ_PEDIDOS)
+    else:
+        lote = spark.read.schema(ESQ_PEDIDOS).json(nuevos)
+    todas = " AND ".join(f"({c})" for c in [*REGLAS.values(), REGLA_ID[1]])
+    if modo == "fail" and lote.filter(f"NOT ({REGLA_ID[1]})").count() > 0:
+        _evento("update_progress", None, {"update_progress": {"state": "FAILED"}}, nivel="ERROR",
+                mensaje=f"Expectation '{REGLA_ID[0]}' violada: la actualización se detiene (expect_or_fail)")
+        raise RuntimeError(f"EXPECTATION_VIOLATION: la regla {REGLA_ID[0]} falló y la actualización se detuvo")
+    lote.write.mode("append").saveAsTable(T["pedidos_bronce"])
+    lote.filter(todas).write.mode("append").saveAsTable(T["pedidos_plata"])
+    fallidas = F.filter(F.array(*[F.when(~F.expr(c), F.lit(n)) for n, c in [*REGLAS.items(), REGLA_ID]]),
+                        lambda x: x.isNotNull())
+    (lote.filter(f"NOT ({todas})").withColumn("reglas_fallidas", fallidas)
+     .write.mode("append").saveAsTable(T["pedidos_cuarentena"]))
+    (spark.table(T["pedidos_plata"]).groupBy("moneda")
+     .agg(F.count("*").alias("pedidos"), F.round(F.sum("monto"), 2).alias("ventas"))
+     .write.mode("overwrite").saveAsTable(T["ventas_moneda"]))
+    vistos.update(nuevos)
+    exps = []
+    for n, c in [REGLA_AVISO, *REGLAS.items(), REGLA_ID]:
+        r = lote.agg(F.count_if(F.expr(c)).alias("ok"), F.count_if(~F.expr(c)).alias("ko")).first()
+        exps.append({"name": n, "dataset": f"{PREFIJO}_pedidos_plata", "passed_records": r.ok or 0,
+                     "failed_records": r.ko or 0})
+    _evento("flow_progress", f"{PREFIJO}_pedidos_plata",
+            {"flow_progress": {"status": "COMPLETED", "metrics": {"num_output_rows": lote.filter(todas).count()},
+                               "data_quality": {"dropped_records": lote.count() - lote.filter(todas).count(),
+                                                "expectations": exps}}})
+    _evento("update_progress", None, {"update_progress": {"state": "COMPLETED"}})
+
+
+def _evento(tipo, dataset, detalles, nivel="INFO", mensaje=""):
+    fila = [(datetime.now(), tipo, nivel, mensaje, dataset, json.dumps(detalles))]
+    (spark.createDataFrame(fila, "timestamp TIMESTAMP, event_type STRING, level STRING, message STRING, "
+                                 "dataset STRING, details STRING")
+     .write.mode("append").saveAsTable(EVENTOS_LOCAL))
+
+
+def event_log():
+    """El event log del pipeline: event_log() en Databricks; una tabla con la misma forma en local."""
+    if EN_DATABRICKS:
+        return spark.sql(f"SELECT *, origin.dataset_name AS dataset FROM event_log('{ID_PIPELINE}')")
+    return spark.table(EVENTOS_LOCAL)
+
+
+def calidad():
+    """Suma de passed/failed por expectativa, leída del event log."""
+    return (event_log().filter("event_type = 'flow_progress'")
+            .filter(F.get_json_object("details", "$.flow_progress.status") == "COMPLETED")
+            .select(F.explode(F.from_json(F.get_json_object("details", "$.flow_progress.data_quality.expectations"),
+                                          _ESQ_EXP)).alias("e"))
+            .groupBy("e.dataset", "e.name")
+            .agg(F.sum("e.passed_records").alias("passed"), F.sum("e.failed_records").alias("failed"))
+            .orderBy("name"))
+''' + PIPELINE_COMUN + r'''
+borrar_pipeline()
+spark.sql(f"DROP TABLE IF EXISTS {EVENTOS_LOCAL}")
+Path(f"{ENTRADA}/pedidos").mkdir(parents=True, exist_ok=True)
+print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
+print("   llegar_lote(n, con_id_nulo), REGLAS, ejecutar_pipeline(...), event_log(), calidad(), borrar_pipeline(), T")
 '''
