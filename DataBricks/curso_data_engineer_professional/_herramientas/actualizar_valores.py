@@ -14,6 +14,6 @@ orden = sorted(valores, key=lambda k: ("mds".index(k[0]), k))
 texto = "VALORES = {\n" + "".join(f"    {k!r}: {pprint.pformat(valores[k], width=110, compact=True)},\n"
                                   for k in orden) + "}\n"
 s = ruta.read_text(encoding="utf-8")
-s = re.sub(r"VALORES = \{\n.*?\n\}\n", lambda _: texto, s, count=1, flags=re.S)
+s = re.sub(r"VALORES = \{\n(?:.*?\n)?\}\n", lambda _: texto, s, count=1, flags=re.S)
 ruta.write_text(s, encoding="utf-8")
 print(texto)

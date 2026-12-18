@@ -273,3 +273,47 @@ def reiniciar_bloque():
 reiniciar_bloque()
 print("✅ Preparación lista: llegar_lote(0|1|2), stream_cdc(), feed(), ESQ_CDC, reiniciar_bloque()")
 '''
+
+# ════════════════════════════════════════ Bloque 5 ════════════════════════════════════════
+PREP_B05 = r'''
+# 🧰 Preparación del Bloque 5: tablas de plata (clientes y pedidos) con Change Data Feed activado
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+RUTA_CHK = f"{RUTA_CHECKPOINTS}/{PREFIJO}"
+CLIENTES = tabla(f"{PREFIJO}_clientes")
+PEDIDOS = tabla(f"{PREFIJO}_pedidos")
+CIUDADES = ["Bogotá", "Medellín", "Cali", "Lima", "Quito"]
+
+
+def crear_tablas():
+    """(Re)crea clientes (10) y pedidos (40) con CDF. Versión 0 = CREATE, versión 1 = carga inicial."""
+    for t in (CLIENTES, PEDIDOS):
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    spark.sql(f"""CREATE TABLE {CLIENTES} (id_cliente INT, nombre STRING, email STRING, ciudad STRING)
+                  TBLPROPERTIES (delta.enableChangeDataFeed = true)""")
+    spark.sql(f"""CREATE TABLE {PEDIDOS} (id_pedido INT, id_cliente INT, monto DOUBLE, fecha DATE)
+                  TBLPROPERTIES (delta.enableChangeDataFeed = true)""")
+    spark.createDataFrame([(i, f"Cliente {i}", f"cliente{i}@correo.com", CIUDADES[i % 5]) for i in range(1, 11)],
+                          "id_cliente INT, nombre STRING, email STRING, ciudad STRING") \
+         .write.mode("append").saveAsTable(CLIENTES)
+    spark.range(1, 41).select(F.col("id").cast("int").alias("id_pedido"),
+                              ((F.col("id") % 10) + 1).cast("int").alias("id_cliente"),
+                              (F.col("id") * 7.5).alias("monto"),
+                              F.date_add(F.lit("2026-06-01").cast("date"), (F.col("id") % 5).cast("int")).alias("fecha")) \
+         .write.mode("append").saveAsTable(PEDIDOS)
+
+
+def version(t):
+    """Última versión de una tabla Delta."""
+    return spark.sql(f"DESCRIBE HISTORY {t}").agg(F.max("version")).first()[0]
+
+
+def reiniciar_bloque():
+    borrar_ruta(RUTA_CHK)
+
+
+reiniciar_bloque()
+crear_tablas()
+print("✅ Preparación lista:", CLIENTES, "y", PEDIDOS, "con CDF | crear_tablas(), version(t), reiniciar_bloque()")
+'''

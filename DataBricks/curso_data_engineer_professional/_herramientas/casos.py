@@ -185,6 +185,52 @@ CASOS = {
              "AUTO CDC no hace falta aquí. Basta un MERGE o UPDATE puntual sobre la tabla."),
         ]),
     },
+    5: {
+        "cdf": ("¿Activar Change Data Feed?", [
+            ("Una tabla de plata de clientes recibe MERGE diarios y alimenta tres tablas de oro que hoy se recalculan "
+             "enteras cada noche.", "si",
+             "Con CDF cada oro procesa solo las filas que cambiaron (incluidos los borrados), en lugar de releer toda "
+             "la tabla."),
+            ("Una tabla bronce de eventos de solo inserción (append) que se lee en streaming.", "no",
+             "El streaming normal de Delta ya lee solo lo nuevo. CDF añadiría almacenamiento sin aportar nada."),
+            ("Quieres leer los cambios de hace tres meses de una tabla en la que activaste CDF ayer.", "no",
+             "CDF solo registra desde que se activa: esos cambios no existen en el feed. Habría que comparar versiones "
+             "con time travel (si siguen dentro de la retención)."),
+            ("Un sistema externo necesita recibir cada actualización de la tabla de productos con el valor anterior "
+             "y el nuevo para auditarla.", "si",
+             "update_preimage y update_postimage dan exactamente el antes y el después de cada cambio."),
+            ("Necesitas propagar cambios, pero la tabla origen se reescribe entera cada día con overwrite.", "depende",
+             "CDF lo registrará como borrado de todo y reinserción de todo: no ahorra nada. Mejor cambiar la carga a "
+             "MERGE para que solo se registren los cambios reales."),
+        ]),
+        "skip": ("¿skipChangeCommits o CDF?", [
+            ("Un stream copia bronce a plata. En bronce, cumplimiento borra de vez en cuando registros con DELETE, y "
+             "plata ya tiene su propio proceso de borrado.", "si",
+             "skipChangeCommits: el stream ignora las versiones del DELETE y sigue procesando las inserciones."),
+            ("Un stream alimenta una tabla de oro que debe reflejar también las correcciones de precios hechas con "
+             "UPDATE en la origen.", "no",
+             "skipChangeCommits descartaría esas correcciones. Aquí hay que leer el CDF y aplicar MERGE."),
+            ("Un MERGE en la tabla origen inserta filas nuevas y actualiza otras en el mismo commit.", "depende",
+             "Con skipChangeCommits se ignora el commit completo, incluidas las inserciones. Si esas filas nuevas "
+             "importan, usa CDF."),
+        ]),
+        "purga": ("¿Basta con DELETE o hace falta purgar?", [
+            ("Un cliente ejerce el derecho al olvido y la ley da 30 días para borrar sus datos.", "no",
+             "DELETE no basta: los datos siguen en versiones anteriores y en el CDF. Hace falta REORG ... APPLY (PURGE) "
+             "si hay deletion vectors y VACUUM con una retención menor que el plazo."),
+            ("Un analista borró por error 1.000 pedidos hace una hora.", "si",
+             "Aquí conviene NO purgar: con time travel (RESTORE TABLE ... TO VERSION AS OF) se recuperan."),
+            ("Para acelerar el cumplimiento, alguien propone VACUUM RETAIN 0 HOURS cada noche en producción.", "no",
+             "Rompe lecturas y streams en curso y elimina el time travel. Usa una retención de unos días que cumpla "
+             "el plazo legal."),
+            ("La tabla tiene deletion vectors activados y ya se ejecutó VACUUM tras el DELETE.", "depende",
+             "Con deletion vectors el archivo original sigue en uso (solo se marcó la fila), así que VACUUM no lo borra. "
+             "Primero REORG ... APPLY (PURGE), después VACUUM."),
+            ("Una tabla de oro se reconstruye cada noche desde plata con CREATE OR REPLACE.", "depende",
+             "Si plata ya se purgó, el oro nuevo no tendrá al cliente, pero las versiones anteriores del oro sí: "
+             "también necesita VACUUM."),
+        ]),
+    },
 }
 
 
