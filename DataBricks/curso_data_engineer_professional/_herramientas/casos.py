@@ -485,6 +485,50 @@ CASOS = {
              "sobre esa tabla."),
         ]),
     },
+    12: {
+        "copiar_o_federar": ("¿copiar con Lakeflow Connect o consultar con Federation?", [
+            ("Un analista necesita cruzar una vez una tabla de PostgreSQL con datos del lakehouse para un informe "
+             "puntual.", "si", "Federation: consultas sin copiar nada ni construir un pipeline."),
+            ("Un tablero consulta cada minuto 200 millones de filas de SQL Server de producción.", "no",
+             "Federation cargaría la base operativa en cada consulta. Copia con un conector CDC (o materializa "
+             "con una vista materializada) y consulta la copia."),
+            ("Hay que conservar la historia de cambios (SCD 2) de los clientes del ERP.", "si",
+             "Lakeflow Connect con un conector CDC: la base de origen no guarda historia y Federation solo ve el "
+             "estado actual."),
+            ("Quieres una prueba de concepto antes de decidir si vale la pena ingerir una tabla.", "si",
+             "Federation es ideal para explorar: si la tabla resulta útil y muy consultada, luego se ingiere."),
+            ("Un proceso nocturno necesita una foto diaria de una tabla de Snowflake de 5 000 filas.", "depende",
+             "Una vista materializada sobre el catálogo foráneo con refresco programado es lo más sencillo; no "
+             "hace falta un conector CDC para una tabla pequeña."),
+        ]),
+        "conector": ("¿conector CDC o basado en consultas?", [
+            ("El DBA no permite activar CDC ni dar acceso al binlog, pero la tabla tiene una columna "
+             "actualizado_en fiable.", "si", "Conector basado en consultas con actualizado_en como cursor: no "
+                                             "necesita CDC ni gateway."),
+            ("La tabla se borra físicamente con frecuencia y necesitas reflejar los borrados.", "no",
+             "Un conector por cursor no ve los borrados físicos (salvo configuración especial). Usa CDC, o pide "
+             "borrados lógicos con una columna de baja."),
+            ("Auditoría quiere cada estado intermedio de un pedido, aunque cambie tres veces en una hora.", "no",
+             "Por cursor solo ves el estado en el momento de cada ejecución. El CDC lee cada cambio del log."),
+            ("Una tabla de 2 TB de SQL Server con cambios constantes alimenta reportes casi en tiempo real.", "si",
+             "Conector CDC: el gateway lee el log continuamente con poca carga para la base."),
+            ("El presupuesto es muy ajustado y basta con datos de ayer.", "depende",
+             "El gateway corre siempre en cómputo clásico y cuesta aunque no haya cambios. Una carga diaria por "
+             "cursor puede bastar si no hay borrados físicos."),
+        ]),
+        "permisos": ("¿qué permiso hace falta?", [
+            ("Un ingeniero debe crear la conexión a la base de PostgreSQL de finanzas.", "si",
+             "CREATE CONNECTION sobre el metastore (lo da un administrador)."),
+            ("Un analista debe consultar el catálogo foráneo ya creado.", "si",
+             "USE CATALOG, USE SCHEMA y SELECT sobre el catálogo foráneo; no necesita nada sobre la conexión."),
+            ("Pones el usuario y la contraseña de la base en OPTIONS (password 'Secreta123').", "no",
+             "Usa secret('scope', 'clave'): la contraseña no debe quedar en el código ni en el historial."),
+            ("Le das al analista la propiedad de la conexión para que pueda consultar.", "no",
+             "Excesivo: el dueño de la conexión puede crear catálogos y cambiar credenciales. Mínimo privilegio."),
+            ("Otro equipo crea un catálogo foráneo con tu conexión.", "depende",
+             "Necesita CREATE FOREIGN CATALOG sobre la conexión (o ser su dueño) y CREATE CATALOG en el metastore."),
+        ]),
+    },
 }
 
 

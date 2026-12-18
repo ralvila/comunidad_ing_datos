@@ -966,3 +966,151 @@ Path(f"{ENTRADA}/pedidos").mkdir(parents=True, exist_ok=True)
 print("✅ Preparación lista | ENTRADA =", ENTRADA, "| pipeline:", NOMBRE_PIPELINE)
 print("   llegar_lote(n, con_id_nulo), REGLAS, ejecutar_pipeline(...), event_log(), calidad(), borrar_pipeline(), T")
 '''
+
+PREP_B12 = r'''
+# 🧰 Preparación del Bloque 12: una base de datos operativa (SQLite) que hace de SQL Server / MySQL / PostgreSQL
+import sqlite3
+from pathlib import Path
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+BD_ORIGEN = f"/tmp/{PREFIJO}_erp.db"          # disco local del driver: la "base de datos externa"
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("staging_cdc", "clientes", "pedidos_qb")}
+CIUDADES = ["Bogotá", "Medellín", "Cali", "Lima", "Quito"]
+_ESTADO = {"lsn_extraido": 0, "lsn_aplicado": 0, "marca_cursor": 0, "transferidas": 0}
+
+
+def _crear_origen():
+    Path(BD_ORIGEN).unlink(missing_ok=True)
+    with sqlite3.connect(BD_ORIGEN) as c:
+        c.executescript("""
+        CREATE TABLE clientes (id_cliente INTEGER PRIMARY KEY, nombre TEXT, ciudad TEXT);
+        CREATE TABLE pedidos (id_pedido INTEGER PRIMARY KEY, id_cliente INTEGER, monto REAL, actualizado_en INTEGER);
+        -- Tabla de cambios, como las change tables de SQL Server CDC o el binlog de MySQL
+        CREATE TABLE cdc_clientes (lsn INTEGER PRIMARY KEY AUTOINCREMENT, operacion TEXT, id_cliente INTEGER,
+                                   nombre TEXT, ciudad TEXT);
+        CREATE TRIGGER t_ins AFTER INSERT ON clientes BEGIN
+          INSERT INTO cdc_clientes (operacion, id_cliente, nombre, ciudad) VALUES ('INSERT', NEW.id_cliente, NEW.nombre, NEW.ciudad);
+        END;
+        CREATE TRIGGER t_upd AFTER UPDATE ON clientes BEGIN
+          INSERT INTO cdc_clientes (operacion, id_cliente, nombre, ciudad) VALUES ('UPDATE', NEW.id_cliente, NEW.nombre, NEW.ciudad);
+        END;
+        CREATE TRIGGER t_del AFTER DELETE ON clientes BEGIN
+          INSERT INTO cdc_clientes (operacion, id_cliente, nombre, ciudad) VALUES ('DELETE', OLD.id_cliente, NULL, NULL);
+        END;
+        """)
+        c.executemany("INSERT INTO clientes VALUES (?, ?, ?)",
+                      [(i, f"Cliente {i}", CIUDADES[(i - 1) % 5]) for i in range(1, 9)])
+        c.executemany("INSERT INTO pedidos VALUES (?, ?, ?, ?)",
+                      [(i, i % 8 + 1, float((i * 37) % 500 + 10), i) for i in range(1, 2001)])
+
+
+CAMBIOS = {
+    1: ["UPDATE clientes SET ciudad = 'Lima' WHERE id_cliente = 2",
+        "UPDATE clientes SET ciudad = 'Quito' WHERE id_cliente = 3",
+        "UPDATE clientes SET ciudad = 'Cali' WHERE id_cliente = 3",        # dos cambios seguidos del 3
+        "DELETE FROM clientes WHERE id_cliente = 4",
+        "INSERT INTO clientes VALUES (9, 'Cliente 9', 'Bogotá')",
+        "UPDATE pedidos SET monto = 999, actualizado_en = 2001 WHERE id_pedido = 1",
+        "UPDATE pedidos SET monto = 1, actualizado_en = 2002 WHERE id_pedido = 3",
+        "UPDATE pedidos SET monto = 3, actualizado_en = 2003 WHERE id_pedido = 3",  # estado intermedio
+        "DELETE FROM pedidos WHERE id_pedido = 2",                            # borrado físico
+        "INSERT INTO pedidos VALUES (2001, 9, 250, 2004)"],
+    2: ["UPDATE clientes SET nombre = 'Cliente Cinco' WHERE id_cliente = 5",
+        "DELETE FROM clientes WHERE id_cliente = 9",
+        "UPDATE pedidos SET monto = 300, actualizado_en = 2005 WHERE id_pedido = 2001",
+        "DELETE FROM pedidos WHERE id_pedido = 5"],
+}
+
+
+def cambios_en_origen(lote):
+    """Aplica en la base de origen el lote de cambios 1 o 2 (como lo haría la aplicación operativa)."""
+    with sqlite3.connect(BD_ORIGEN) as c:
+        for sentencia in CAMBIOS[lote]:
+            c.execute(sentencia)
+    return len(CAMBIOS[lote])
+
+
+def consulta_origen(sql):
+    """Como una consulta federada con pushdown: la consulta se ejecuta EN la base de origen y solo viaja el resultado."""
+    with sqlite3.connect(BD_ORIGEN) as c:
+        cur = c.execute(sql)
+        columnas = [d[0] for d in cur.description]
+        filas = cur.fetchall()
+    _ESTADO["transferidas"] = len(filas)
+    print(f"🔌 Filas transferidas desde el origen: {len(filas)}")
+    return spark.createDataFrame(filas, columnas) if filas else spark.createDataFrame([], ", ".join(f"{x} STRING" for x in columnas))
+
+
+def leer_tabla_origen(nombre):
+    """Sin pushdown: trae la tabla completa y todo el trabajo se hace en Spark."""
+    return consulta_origen(f"SELECT * FROM {nombre}")
+
+
+ESQ_STAGING = "lsn BIGINT, operacion STRING, id_cliente BIGINT, nombre STRING, ciudad STRING"
+
+
+def gateway():
+    """Hace de ingestion gateway: lee el log de cambios desde el último LSN extraído y lo deja en staging."""
+    with sqlite3.connect(BD_ORIGEN) as c:
+        filas = c.execute("SELECT lsn, operacion, id_cliente, nombre, ciudad FROM cdc_clientes WHERE lsn > ? "
+                          "ORDER BY lsn", (_ESTADO["lsn_extraido"],)).fetchall()
+    if filas:
+        spark.createDataFrame(filas, ESQ_STAGING).write.mode("append").saveAsTable(T["staging_cdc"])
+        _ESTADO["lsn_extraido"] = filas[-1][0]
+    print(f"🚚 Gateway: {len(filas)} cambios a staging (último LSN {_ESTADO['lsn_extraido']})")
+    return len(filas)
+
+
+def pipeline_ingesta():
+    """Hace de ingestion pipeline: aplica a la tabla destino los cambios de staging aún no aplicados (SCD 1)."""
+    nuevos = spark.table(T["staging_cdc"]).filter(F.col("lsn") > _ESTADO["lsn_aplicado"])
+    if nuevos.isEmpty():
+        return 0
+    ultimo = (nuevos.withColumn("r", F.row_number().over(Window.partitionBy("id_cliente").orderBy(F.desc("lsn"))))
+              .filter("r = 1").drop("r"))
+    if not spark.catalog.tableExists(T["clientes"]):
+        spark.sql(f"CREATE TABLE {T['clientes']} (id_cliente BIGINT, nombre STRING, ciudad STRING, lsn BIGINT)")
+    ultimo.createOrReplaceTempView("cambios_b12")
+    spark.sql(f"""
+        MERGE INTO {T['clientes']} d USING cambios_b12 c ON d.id_cliente = c.id_cliente
+        WHEN MATCHED AND c.operacion = 'DELETE' THEN DELETE
+        WHEN MATCHED THEN UPDATE SET nombre = c.nombre, ciudad = c.ciudad, lsn = c.lsn
+        WHEN NOT MATCHED AND c.operacion <> 'DELETE' THEN
+          INSERT (id_cliente, nombre, ciudad, lsn) VALUES (c.id_cliente, c.nombre, c.ciudad, c.lsn)
+    """)
+    _ESTADO["lsn_aplicado"] = nuevos.agg(F.max("lsn")).first()[0]
+    n = ultimo.count()
+    print(f"📥 Pipeline de ingesta: {n} claves actualizadas (LSN aplicado {_ESTADO['lsn_aplicado']})")
+    return n
+
+
+def ingesta_por_cursor():
+    """Hace de conector basado en consultas: trae las filas con cursor (actualizado_en) mayor que la marca y las fusiona."""
+    nuevos = consulta_origen(f"SELECT * FROM pedidos WHERE actualizado_en > {_ESTADO['marca_cursor']}")
+    if nuevos.isEmpty():
+        return 0
+    if not spark.catalog.tableExists(T["pedidos_qb"]):
+        nuevos.limit(0).write.saveAsTable(T["pedidos_qb"])
+    nuevos.createOrReplaceTempView("nuevos_b12")
+    spark.sql(f"""
+        MERGE INTO {T['pedidos_qb']} d USING nuevos_b12 n ON d.id_pedido = n.id_pedido
+        WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *
+    """)
+    _ESTADO["marca_cursor"] = nuevos.agg(F.max("actualizado_en")).first()[0]
+    return nuevos.count()
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    Path(BD_ORIGEN).unlink(missing_ok=True)
+    _ESTADO.update(lsn_extraido=0, lsn_aplicado=0, marca_cursor=0, transferidas=0)
+
+
+borrar_todo()
+_crear_origen()
+print("✅ Preparación lista | base de origen:", BD_ORIGEN)
+print("   cambios_en_origen(1|2), consulta_origen(sql), leer_tabla_origen(t), gateway(), pipeline_ingesta(),")
+print("   ingesta_por_cursor(), borrar_todo(), T")
+'''
