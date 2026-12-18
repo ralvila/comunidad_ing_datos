@@ -231,6 +231,61 @@ CASOS = {
              "también necesita VACUUM."),
         ]),
     },
+    6: {
+        "joins": ("¿Qué tipo de join?", [
+            ("Enriquecer 50 millones de ventas con la tienda; algunas ventas llegan antes que su tienda a la "
+             "dimensión.", "depende",
+             "INNER perdería esas ventas en silencio. Usa LEFT y vigila los huérfanos con un LEFT ANTI (o una "
+             "expectation), o asigna una tienda 'desconocida'."),
+            ("Listar los clientes que compraron al menos una vez, sin repetirlos.", "si",
+             "LEFT SEMI: devuelve cada cliente una vez y no trae columnas de la tabla de ventas."),
+            ("Encontrar los productos del catálogo que nunca se vendieron.", "si",
+             "LEFT ANTI de productos contra ventas: las filas de la izquierda sin pareja."),
+            ("Unir dos tablas grandes con CROSS JOIN 'para luego filtrar'.", "no",
+             "Genera N×M filas antes del filtro. Escribe la condición en el join (o en un join por rango)."),
+            ("Comparar la versión de ayer y la de hoy de una dimensión para detectar cambios en columnas opcionales.",
+             "si", "Usa <=> (eqNullSafe): con = un cambio de NULL a 'Sur' pasa desapercibido."),
+        ]),
+        "asof": ("¿Join as-of?", [
+            ("Valorar cada venta con el tipo de cambio vigente en su fecha (los tipos cambian en días hábiles).",
+             "si", "No hay igualdad exacta de fechas: se toma el último tipo con fecha <= fecha de la venta."),
+            ("Unir ventas con la tabla de productos por id_producto, que solo tiene la versión actual.", "no",
+             "Es un join por igualdad normal; as-of solo hace falta cuando el valor depende del momento."),
+            ("La consulta as-of se ejecuta cada hora sobre millones de filas.", "depende",
+             "Mejor materializar vigencias (desde, hasta) con lead() o una SCD2 y unir por rango; en Databricks, "
+             "con la pista RANGE_JOIN."),
+        ]),
+        "ranking": ("¿Qué función de ranking?", [
+            ("Quedarse con exactamente un registro por cliente (el más reciente) para deduplicar.", "si",
+             "row_number() con un orden único (fecha DESC, id): nunca devuelve empates."),
+            ("Un concurso premia a los 3 primeros puestos y los empatados comparten puesto.", "si",
+             "rank() (o dense_rank() si tras un empate no se debe saltar el siguiente puesto)."),
+            ("Top 5 productos por tienda con row_number() ordenando solo por ventas, que tienen empates.", "no",
+             "El resultado puede cambiar entre ejecuciones. Añade un desempate al ORDER BY de la ventana."),
+            ("Filtrar el top 3 por grupo en Databricks SQL.", "si",
+             "QUALIFY row_number() OVER (...) <= 3 evita la subconsulta."),
+        ]),
+        "marcos": ("¿ROWS o RANGE?", [
+            ("Media móvil de los últimos 7 días de calendario y faltan días sin ventas.", "si",
+             "RANGE BETWEEN INTERVAL 6 DAYS PRECEDING AND CURRENT ROW: respeta el calendario. ROWS tomaría filas de "
+             "días más antiguos."),
+            ("Media de las 3 últimas lecturas de un sensor, sean de cuando sean.", "no",
+             "Aquí lo correcto es ROWS BETWEEN 2 PRECEDING AND CURRENT ROW: importa el número de lecturas, no el tiempo."),
+            ("Un acumulado con ORDER BY fecha y varias filas por fecha.", "depende",
+             "El marco por defecto (RANGE) suma todas las filas de la misma fecha a la vez. Si quieres fila a fila, "
+             "escribe ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW con un orden único."),
+        ]),
+        "agregaciones": ("¿Agregación avanzada?", [
+            ("Un informe necesita ventas por región y ciudad, subtotales por región y total general.", "si",
+             "ROLLUP(region, ciudad) en una sola pasada, con grouping_id() para etiquetar niveles."),
+            ("Hace falta el nombre del producto de la venta más grande de cada categoría.", "si",
+             "max_by(nombre, monto) evita una ventana o un join adicional."),
+            ("Mediana exacta de 2.000 millones de filas en un tablero que se refresca cada minuto.", "no",
+             "percentile exacto es caro; percentile_approx da un error pequeño y acotado mucho más barato."),
+            ("Un PIVOT por una columna con 10.000 valores distintos.", "no",
+             "Generaría 10.000 columnas. PIVOT sirve para pocas categorías conocidas; si no, deja el formato largo."),
+        ]),
+    },
 }
 
 

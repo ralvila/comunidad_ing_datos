@@ -317,3 +317,44 @@ reiniciar_bloque()
 crear_tablas()
 print("✅ Preparación lista:", CLIENTES, "y", PEDIDOS, "con CDF | crear_tablas(), version(t), reiniciar_bloque()")
 '''
+
+PREP_B06 = r'''
+# 🧰 Preparación del Bloque 6: ventas, tiendas, productos e historial de precios
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+TIENDAS = tabla(f"{PREFIJO}_tiendas")
+PRODUCTOS = tabla(f"{PREFIJO}_productos")
+PRECIOS = tabla(f"{PREFIJO}_precios")
+VENTAS = tabla(f"{PREFIJO}_ventas")
+
+spark.createDataFrame([(1, "Bogotá", "Andina"), (2, "Medellín", "Andina"), (3, "Cali", "Pacífico"),
+                       (4, "Lima", None)], "id_tienda INT, ciudad STRING, region STRING") \
+     .write.mode("overwrite").saveAsTable(TIENDAS)
+spark.createDataFrame([(1, "Portátil", "tecnología"), (2, "Audífonos", "tecnología"), (3, "Lámpara", "hogar"),
+                       (4, "Cojín", "hogar"), (5, "Chaqueta", "ropa"), (6, "Camiseta", "ropa")],
+                      "id_producto INT, nombre STRING, categoria STRING").write.mode("overwrite").saveAsTable(PRODUCTOS)
+# Precio vigente desde una fecha: los productos 1, 3 y 5 suben un 10 % el 5 de marzo
+_base = {1: 1000.0, 2: 80.0, 3: 45.0, 4: 15.0, 5: 120.0, 6: 20.0}
+_precios = [(p, "2026-02-01", v) for p, v in _base.items()] + \
+           [(p, "2026-03-05", round(_base[p] * 1.1, 2)) for p in (1, 3, 5)]
+spark.createDataFrame(_precios, "id_producto INT, desde STRING, precio DOUBLE") \
+     .select("id_producto", F.col("desde").cast("date").alias("desde"), "precio") \
+     .write.mode("overwrite").saveAsTable(PRECIOS)
+# 60 ventas en 10 días; las ventas 20, 40 y 60 tienen una tienda (9) que no existe en TIENDAS
+spark.range(1, 61).select(
+    F.col("id").cast("int").alias("id_venta"),
+    F.date_add(F.lit("2026-03-01").cast("date"), (F.col("id") % 10).cast("int")).alias("fecha"),
+    F.when(F.col("id") % 20 == 0, 9).otherwise(F.col("id") % 3 + 1).cast("int").alias("id_tienda"),
+    (F.floor(F.col("id") / 3) % 6 + 1).cast("int").alias("id_producto"),
+    (F.col("id") % 4 + 1).cast("int").alias("cantidad"),
+).write.mode("overwrite").saveAsTable(VENTAS)
+
+
+def limpiar_bloque():
+    for t in (TIENDAS, PRODUCTOS, PRECIOS, VENTAS):
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+print("✅ Preparación lista:", VENTAS, "(60)", TIENDAS, "(4)", PRODUCTOS, "(6)", PRECIOS, "(9) | limpiar_bloque()")
+'''
