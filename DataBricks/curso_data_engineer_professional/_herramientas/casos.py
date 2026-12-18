@@ -359,6 +359,48 @@ CASOS = {
              "Función de UC LANGUAGE PYTHON si el cómputo la admite; si no, Pandas UDF en el pipeline."),
         ]),
     },
+    9: {
+        "pipeline": ("¿Pipeline declarativo o Structured Streaming?", [
+            ("Mantener 15 tablas bronce, plata y oro con reglas de calidad y CDC de clientes.", "si",
+             "Pipeline: grafo automático, expectations con métricas, AUTO CDC y reintentos gestionados."),
+            ("Por cada micro-lote hay que llamar a una API externa y escribir en dos sistemas con lógica de "
+             "reintentos propia.", "no",
+             "Structured Streaming con foreachBatch en un job da el control que hace falta."),
+            ("Detectar sesiones de usuario con estado personalizado y temporizadores.", "no",
+             "transformWithState solo existe en Structured Streaming."),
+            ("Un equipo pequeño sin experiencia en checkpoints necesita ingerir archivos cada hora.", "si",
+             "El pipeline gestiona checkpoints, cómputo y reintentos: menos piezas que mantener."),
+        ]),
+        "dataset": ("¿Streaming table o vista materializada?", [
+            ("Ingerir archivos JSON que llegan cada 10 minutos a un volumen.", "si",
+             "Streaming table con Auto Loader: cada archivo se procesa una vez."),
+            ("Ventas por día y región a partir de plata, que recibe correcciones con MERGE.", "no",
+             "Streaming table fallaría (el origen no es append-only). Vista materializada: siempre correcta."),
+            ("Un join entre pedidos (que crecen) y una dimensión de productos que cambia de vez en cuando.", "depende",
+             "Vista materializada si el resultado debe reflejar la dimensión actual; stream-static join en una "
+             "streaming table si cada pedido debe quedarse con el producto que había al llegar."),
+            ("Un paso intermedio que solo usa otra tabla del mismo pipeline.", "si",
+             "Vista temporal (@dp.temporary_view): no guarda datos ni se publica."),
+        ]),
+        "cambios": ("¿Se aplica el cambio a lo ya procesado?", [
+            ("Cambias el filtro de una streaming table de plata y ejecutas una actualización normal.", "no",
+             "Solo las filas nuevas usan el filtro nuevo. Para aplicarlo a todo: full refresh de esa tabla."),
+            ("Cambias la agregación de una vista materializada de oro.", "si",
+             "El siguiente refresco recalcula el resultado con la consulta nueva."),
+            ("Añades un flujo nuevo con append_flow a una streaming table existente.", "si",
+             "El flujo nuevo empieza desde el principio de su origen; los demás flujos no se reprocesan."),
+        ]),
+        "refresh": ("¿Hacer full refresh?", [
+            ("La regla de plata cambió y bronce conserva todo el historial.", "si",
+             "Full refresh solo de plata (full_refresh_selection): bronce no se toca."),
+            ("Bronce lee de Kafka con retención de 7 días y la tabla tiene 2 años de datos.", "no",
+             "Se perderían los datos que Kafka ya no tiene. Protege la tabla con pipelines.reset.allowed = false."),
+            ("Una vista materializada de oro muestra datos viejos.", "no",
+             "Una actualización normal la refresca; el full refresh no hace falta para una vista materializada."),
+            ("Se corrompió el estado de una streaming table después de un cambio incompatible de esquema.", "depende",
+             "Full refresh de esa tabla si su origen puede releerse completo; si no, reconstruir desde una copia."),
+        ]),
+    },
 }
 
 

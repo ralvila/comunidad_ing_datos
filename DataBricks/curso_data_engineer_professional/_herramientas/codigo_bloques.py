@@ -451,3 +451,210 @@ def limpiar_bloque():
 
 print("✅ Preparación lista:", TX, f"({N_TX:,} filas)", TASAS, "| cronometrar(nombre, df), limpiar_bloque()")
 '''
+
+# Utilidades comunes de los bloques de pipelines declarativos (9, 10 y 11). Cada bloque define antes:
+# NOMBRE_PIPELINE, ARCHIVOS (nombre de archivo → código), CONFIGURACION (dict), T (tablas) y emular(...).
+PIPELINE_COMUN = r'''
+import io
+import shutil
+import time
+
+
+def ejecutar_pipeline(full_refresh=False, seleccion=None, configuracion=None):
+    """Sube el código, crea o actualiza el pipeline y lanza una actualización; espera a que termine.
+    full_refresh=True con seleccion=[...] reprocesa solo esas tablas. En local, emula el resultado."""
+    global ID_PIPELINE
+    config = dict(CONFIGURACION, **(configuracion or {}))
+    if not EN_DATABRICKS:
+        emular(full_refresh=full_refresh, seleccion=seleccion, config=config)
+        print("⏹️ COMPLETED (emulación local)")
+        return {"estado": "COMPLETED"}
+    from databricks.sdk import WorkspaceClient
+    from databricks.sdk.service.pipelines import FileLibrary, PipelineLibrary
+    from databricks.sdk.service.workspace import ImportFormat
+    w = WorkspaceClient()
+    carpeta = f"/Workspace/Users/{w.current_user.me().user_name}/curso_dep_pipelines/{NOMBRE_PIPELINE}"
+    w.workspace.mkdirs(carpeta)
+    librerias = []
+    for nombre, codigo in ARCHIVOS.items():
+        ruta = f"{carpeta}/{nombre}"
+        w.workspace.upload(ruta, io.BytesIO(codigo.encode()), format=ImportFormat.RAW, overwrite=True)
+        librerias.append(PipelineLibrary(file=FileLibrary(path=ruta)))
+    spec = dict(name=NOMBRE_PIPELINE, catalog=CATALOGO, schema=ESQUEMA, serverless=True, development=True,
+                continuous=False, libraries=librerias, configuration=config)
+    existentes = list(w.pipelines.list_pipelines(filter=f"name LIKE '{NOMBRE_PIPELINE}'"))
+    if existentes:
+        ID_PIPELINE = existentes[0].pipeline_id
+        w.pipelines.update(ID_PIPELINE, **spec)
+    else:
+        ID_PIPELINE = w.pipelines.create(**spec).pipeline_id
+    if full_refresh and seleccion:
+        r = w.pipelines.start_update(ID_PIPELINE, full_refresh_selection=seleccion)
+    else:
+        r = w.pipelines.start_update(ID_PIPELINE, full_refresh=full_refresh)
+    print(f"▶️ Pipeline {NOMBRE_PIPELINE} ({ID_PIPELINE}) | actualización {r.update_id}")
+    inicio = time.time()
+    while True:
+        estado = w.pipelines.get_update(ID_PIPELINE, r.update_id).update.state.value
+        if estado in ("COMPLETED", "FAILED", "CANCELED"):
+            break
+        time.sleep(15)
+    print(f"⏹️ {estado} en {time.time() - inicio:.0f} s")
+    if estado != "COMPLETED":
+        for e in w.pipelines.list_pipeline_events(ID_PIPELINE, filter="level='ERROR'", max_results=5):
+            print("❌", e.message)
+        raise RuntimeError(f"La actualización del pipeline terminó en {estado}")
+    return {"estado": estado, "id_pipeline": ID_PIPELINE, "id_update": r.update_id}
+
+
+def borrar_pipeline():
+    """Borra el pipeline (y con él sus tablas), las tablas emuladas y la carpeta de entrada."""
+    if EN_DATABRICKS:
+        from databricks.sdk import WorkspaceClient
+        w = WorkspaceClient()
+        for p in w.pipelines.list_pipelines(filter=f"name LIKE '{NOMBRE_PIPELINE}'"):
+            w.pipelines.delete(p.pipeline_id)
+        for _ in range(24):   # el borrado de las tablas del pipeline puede tardar unos segundos
+            if not any(spark.catalog.tableExists(t) for t in T.values()):
+                break
+            time.sleep(5)
+    for t in T.values():
+        try:
+            spark.sql(f"DROP TABLE IF EXISTS {t}")
+        except Exception:
+            pass
+    shutil.rmtree(ENTRADA, ignore_errors=True)
+    _ESTADO.clear()
+
+
+ID_PIPELINE = None
+_ESTADO = {}            # estado de la emulación local (qué archivos se procesaron, con qué parámetros)
+'''
+
+PREP_B09 = r'''
+# 🧰 Preparación del Bloque 9: pedidos de la web (JSON), la app (CSV) y un histórico; pipeline en Python
+import json
+from pathlib import Path
+from pyspark.sql import functions as F
+
+ENTRADA = f"{RUTA_DATOS}/{PREFIJO}_entrada"
+TIENDAS = tabla(f"{PREFIJO}_tiendas")            # dimensión fuera del pipeline
+NOMBRE_PIPELINE = f"curso_dep_{PREFIJO}"
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("pedidos_bronce", "pedidos_plata", "ventas_ciudad")}
+ESQUEMA = "id_pedido BIGINT, ts TIMESTAMP, id_tienda INT, monto DOUBLE"
+CONFIGURACION = {"curso.monto_minimo": "0"}
+
+
+def _pedido(i):
+    tienda = None if i % 11 == 0 else i % 4 + 1
+    monto = -5.0 if i % 7 == 0 else round(10 + (i * 37) % 90 + 0.5, 2)
+    return i, f"2026-05-{1 + i % 20:02d} 1{i % 10}:00:00", tienda, monto
+
+
+def llegar_lote(lote):
+    """Lote n: 10 pedidos por la web (JSON) y 6 por la app (CSV)."""
+    web = [_pedido(lote * 100 + k) for k in range(1, 11)]
+    app = [_pedido(lote * 100 + k) for k in range(51, 57)]
+    escribir_texto(f"{ENTRADA}/web/lote_{lote:03d}.json", "\n".join(
+        json.dumps({"id_pedido": i, "ts": ts, "id_tienda": t, "monto": m}) for i, ts, t, m in web), orden=lote)
+    escribir_texto(f"{ENTRADA}/app/lote_{lote:03d}.csv", "id_pedido,ts,id_tienda,monto\n" + "\n".join(
+        f"{i},{ts},{'' if t is None else t},{m}" for i, ts, t, m in app), orden=lote)
+    return len(web) + len(app)
+
+
+CODIGO_PIPELINE = f"""
+from pyspark import pipelines as dp
+from pyspark.sql import functions as F
+
+ENTRADA = "{ENTRADA}"
+ESQUEMA = "{ESQUEMA}"
+MINIMO = float(spark.conf.get("curso.monto_minimo", "0"))      # parámetro del pipeline
+
+# Bronce: UNA streaming table que reciben TRES flujos
+dp.create_streaming_table("{PREFIJO}_pedidos_bronce", comment="Pedidos de la web, la app y el histórico")
+
+
+@dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_web")
+def flujo_web():
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "json").schema(ESQUEMA)
+            .load(ENTRADA + "/web").withColumn("canal", F.lit("web")))
+
+
+@dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_app")
+def flujo_app():
+    return (spark.readStream.format("cloudFiles").option("cloudFiles.format", "csv").option("header", "true")
+            .schema(ESQUEMA).load(ENTRADA + "/app").withColumn("canal", F.lit("app")))
+
+
+@dp.append_flow(target="{PREFIJO}_pedidos_bronce", name="{PREFIJO}_flujo_historico", once=True)
+def flujo_historico():                     # carga única (backfill): solo corre una vez o en un full refresh
+    return spark.read.schema(ESQUEMA).json(ENTRADA + "/historico").withColumn("canal", F.lit("historico"))
+
+
+# Plata: streaming table con expectativas (procesa cada pedido una sola vez)
+@dp.table(name="{PREFIJO}_pedidos_plata", comment="Pedidos válidos")
+@dp.expect_or_drop("monto_minimo", f"monto > {{MINIMO}}")
+@dp.expect_or_drop("tienda_informada", "id_tienda IS NOT NULL")
+def pedidos_plata():
+    return spark.readStream.table("{PREFIJO}_pedidos_bronce").withColumn("fecha", F.to_date("ts"))
+
+
+# Vista temporal: solo existe dentro del pipeline
+@dp.temporary_view(name="tiendas_activas")
+def tiendas_activas():
+    return spark.read.table("{TIENDAS}").filter("activa")
+
+
+# Oro: vista materializada (siempre correcta; refresco incremental cuando se puede)
+@dp.materialized_view(name="{PREFIJO}_ventas_ciudad", comment="Ventas por ciudad de tiendas activas")
+def ventas_ciudad():
+    return (spark.read.table("{PREFIJO}_pedidos_plata").join(spark.read.table("tiendas_activas"), "id_tienda")
+            .groupBy("ciudad").agg(F.count("*").alias("pedidos"), F.round(F.sum("monto"), 2).alias("ventas")))
+"""
+ARCHIVOS = {"transformaciones.py": CODIGO_PIPELINE}
+
+
+def emular(full_refresh=False, seleccion=None, config=None):
+    """Solo en local: reproduce con Spark normal lo que hace el pipeline (que solo existe en Databricks)."""
+    minimo = float(config["curso.monto_minimo"])
+
+    def reiniciar(n):
+        return full_refresh and (seleccion is None or f"{PREFIJO}_{n}" in seleccion)
+
+    # Bronce (streaming table con 3 flujos): cada archivo se lee una sola vez; el histórico, solo la primera vez
+    if reiniciar("pedidos_bronce") or "bronce" not in _ESTADO:
+        _ESTADO["bronce"] = set()
+        spark.sql(f"DROP TABLE IF EXISTS {T['pedidos_bronce']}")
+        (spark.read.schema(ESQUEMA).json(f"{ENTRADA}/historico").withColumn("canal", F.lit("historico"))
+         .write.saveAsTable(T["pedidos_bronce"]))
+    for canal, fmt in (("web", "json"), ("app", "csv")):
+        for f in sorted(Path(f"{ENTRADA}/{canal}").glob(f"*.{fmt}")):
+            if str(f) not in _ESTADO["bronce"]:
+                lector = spark.read.schema(ESQUEMA)
+                df = lector.json(str(f)) if fmt == "json" else lector.option("header", True).csv(str(f))
+                df.withColumn("canal", F.lit(canal)).write.mode("append").saveAsTable(T["pedidos_bronce"])
+                _ESTADO["bronce"].add(str(f))
+    # Plata (streaming table): solo las filas de bronce aún no procesadas, con el mínimo vigente HOY
+    if reiniciar("pedidos_plata") or "plata" not in _ESTADO:
+        _ESTADO["plata"] = set()
+        spark.sql(f"DROP TABLE IF EXISTS {T['pedidos_plata']}")
+    bronce = spark.table(T["pedidos_bronce"])
+    pendientes = bronce.filter(~F.col("id_pedido").isin(list(_ESTADO["plata"]))) if _ESTADO["plata"] else bronce
+    (pendientes.filter(f"monto > {minimo} AND id_tienda IS NOT NULL").withColumn("fecha", F.to_date("ts"))
+     .write.mode("append").saveAsTable(T["pedidos_plata"]))
+    _ESTADO["plata"] |= {r.id_pedido for r in pendientes.select("id_pedido").collect()}
+    # Oro (vista materializada): siempre el resultado correcto de su consulta
+    (spark.table(T["pedidos_plata"]).join(spark.table(TIENDAS).filter("activa"), "id_tienda")
+     .groupBy("ciudad").agg(F.count("*").alias("pedidos"), F.round(F.sum("monto"), 2).alias("ventas"))
+     .write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T["ventas_ciudad"]))
+''' + PIPELINE_COMUN + r'''
+borrar_pipeline()
+spark.createDataFrame([(1, "Bogotá", True), (2, "Medellín", True), (3, "Cali", True), (4, "Lima", False)],
+                      "id_tienda INT, ciudad STRING, activa BOOLEAN").write.mode("overwrite").saveAsTable(TIENDAS)
+escribir_texto(f"{ENTRADA}/historico/historico.json", "\n".join(
+    json.dumps({"id_pedido": i, "ts": ts, "id_tienda": t, "monto": m}) for i, ts, t, m in map(_pedido, range(1, 21))))
+for canal in ("web", "app"):
+    Path(f"{ENTRADA}/{canal}").mkdir(parents=True, exist_ok=True)
+print("✅ Preparación lista | ENTRADA =", ENTRADA, "| histórico: 20 pedidos | pipeline:", NOMBRE_PIPELINE)
+print("   llegar_lote(n), ejecutar_pipeline(full_refresh, seleccion, configuracion), borrar_pipeline(), T, TIENDAS")
+'''
