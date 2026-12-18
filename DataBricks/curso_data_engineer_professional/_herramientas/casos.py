@@ -529,6 +529,45 @@ CASOS = {
              "Necesita CREATE FOREIGN CATALOG sobre la conexión (o ser su dueño) y CREATE CATALOG en el metastore."),
         ]),
     },
+    13: {
+        "compartir": ("¿compartir con OpenSharing?", [
+            ("Un distribuidor con su propio Databricks necesita las ventas de su región cada día.", "si",
+             "Share con la tabla filtrada por partición (o una vista) y un receptor Databricks-to-Databricks: sin "
+             "copias ni archivos que mantener."),
+            ("Un socio necesita los datos en Power BI y no tiene Databricks.", "si",
+             "Databricks-to-Open: el socio se conecta con OIDC o un token y lee con su herramienta."),
+            ("Exportas cada noche un CSV a un bucket compartido para el socio.", "no",
+             "Copias, credenciales del bucket y archivos desactualizados. OpenSharing comparte sin copiar y con "
+             "auditoría."),
+            ("Dos empresas quieren saber cuántos clientes tienen en común sin enseñarse sus listas.", "no",
+             "Un share expone los datos al receptor. Para cruzar sin ver los datos del otro, usa una clean room."),
+            ("El receptor está en otra región de la nube y lee 5 TB al día.", "depende",
+             "Habrá costos de egress. Considera replicar a su región (o compartir desde R2) y que lea la copia."),
+        ]),
+        "historia": ("¿compartir WITH HISTORY o con filtros?", [
+            ("El receptor quiere leer la tabla compartida en streaming e incrementalmente.", "si",
+             "WITH HISTORY: habilita streaming, viaje en el tiempo y el CDF del lado del receptor."),
+            ("Cada distribuidor solo debe ver su región y no quieres un share por distribuidor.", "si",
+             "PARTITION (region = CURRENT_RECIPIENT().region) con una propiedad en cada receptor: un solo share."),
+            ("La tabla tiene una columna de margen que el receptor no debe ver.", "si",
+             "Comparte una vista con solo las columnas permitidas (o una vista dinámica)."),
+            ("Compartes una tabla con un filtro de filas de Unity Catalog esperando que el receptor lo herede.",
+             "no", "No se pueden compartir tablas con filtros de filas o máscaras: comparte una vista que haga el filtro."),
+        ]),
+        "clean_room": ("¿clean room?", [
+            ("Una tienda y un banco quieren medir la superposición de clientes por segmento.", "si",
+             "Clean room: un notebook aprobado por ambos cruza los hashes y devuelve solo agregados."),
+            ("Uno de los colaboradores no usa Databricks.", "no",
+             "Todos los colaboradores de una clean room deben estar en Databricks."),
+            ("El notebook devuelve la lista de correos en común.", "no",
+             "Las salidas deben ser agregadas (y con un mínimo de filas por grupo); si no, se filtran datos "
+             "personales. Por eso cada colaborador revisa y aprueba el notebook."),
+            ("Quieres sumar a un undécimo socio.", "no",
+             "Una clean room admite hasta 10 colaboradores y no acepta nuevos después de crearse."),
+            ("Un proveedor quiere ofrecer el mismo análisis a muchos clientes sin aprobar cada uno.", "depende",
+             "Las clean rooms empaquetadas (proveedor-consumidor) cambian el modelo de aprobación de todos."),
+        ]),
+    },
 }
 
 

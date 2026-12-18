@@ -1114,3 +1114,141 @@ print("✅ Preparación lista | base de origen:", BD_ORIGEN)
 print("   cambios_en_origen(1|2), consulta_origen(sql), leer_tabla_origen(t), gateway(), pipeline_ingesta(),")
 print("   ingesta_por_cursor(), borrar_todo(), T")
 '''
+
+PREP_B13 = r'''
+# 🧰 Preparación del Bloque 13: un proveedor que comparte ventas con dos distribuidores y una clean room entre dos empresas
+from pyspark.sql import functions as F
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("ventas", "clientes_tienda", "clientes_banco", "salida_clean_room")}
+REGIONES = ["Norte", "Sur", "Centro"]
+
+# Receptores y sus propiedades (como CREATE RECIPIENT ... PROPERTIES ('region' = 'Norte'))
+RECEPTORES = {
+    "distribuidor_norte": {"region": "Norte", "protocolo": "databricks"},
+    "distribuidor_sur": {"region": "Sur", "protocolo": "databricks"},
+    "consultora_externa": {"region": "Centro", "protocolo": "abierto"},
+}
+SHARES = {}       # nombre → {"activos": {alias: {...}}, "receptores": set()}
+
+
+def _crear_datos():
+    ventas = (spark.range(1, 601).select(
+        F.col("id").alias("id_venta"),
+        F.expr("date_add(DATE'2026-06-01', CAST(id % 30 AS INT))").alias("fecha"),
+        F.element_at(F.array(*[F.lit(r) for r in REGIONES]), (F.col("id") % 3 + 1).cast("int")).alias("region"),
+        (F.col("id") % 10 + 1).alias("id_producto"),
+        F.round(F.col("id") * 7 % 400 + 20, 2).cast("double").alias("monto"),
+        F.lit(0.12).alias("margen")))
+    (ventas.write.partitionBy("region").option("delta.enableChangeDataFeed", "true")
+     .saveAsTable(T["ventas"]))
+    # Dos empresas con clientes en común (identificados por un hash del correo)
+    spark.range(1, 401).select(F.sha2(F.concat(F.lit("c"), F.col("id").cast("string"), F.lit("@x.com")), 256)
+                               .alias("email_hash"),
+                               F.element_at(F.array(F.lit("joven"), F.lit("familia"), F.lit("senior")),
+                                            (F.col("id") % 3 + 1).cast("int")).alias("segmento")) \
+        .write.saveAsTable(T["clientes_tienda"])
+    spark.range(301, 1001).select(F.sha2(F.concat(F.lit("c"), F.col("id").cast("string"), F.lit("@x.com")), 256)
+                                  .alias("email_hash"),
+                                  (F.col("id") % 5 == 0).alias("tiene_tarjeta")) \
+        .write.saveAsTable(T["clientes_banco"])
+
+
+def crear_share(nombre):
+    SHARES[nombre] = {"activos": {}, "receptores": set()}
+    print(f"📦 CREATE SHARE {nombre}")
+
+
+def agregar_tabla(share, tabla_origen, alias, con_historia=False, particion=None, columnas=None):
+    """Como ALTER SHARE ... ADD TABLE ... [PARTITION (...)] [WITH HISTORY] AS alias.
+    particion: dict columna → valor, o la cadena 'CURRENT_RECIPIENT().region'. columnas: lista (como una vista)."""
+    SHARES[share]["activos"][alias] = {"tabla": tabla_origen, "historia": con_historia, "particion": particion,
+                                       "columnas": columnas}
+    print(f"➕ ALTER SHARE {share} ADD TABLE {alias}" + (" WITH HISTORY" if con_historia else ""))
+
+
+def conceder(share, receptor):
+    if receptor not in RECEPTORES:
+        raise ValueError(f"No existe el receptor {receptor}")
+    SHARES[share]["receptores"].add(receptor)
+    print(f"🔑 GRANT SELECT ON SHARE {share} TO RECIPIENT {receptor}")
+
+
+def revocar(share, receptor):
+    SHARES[share]["receptores"].discard(receptor)
+    print(f"🚫 REVOKE SELECT ON SHARE {share} FROM RECIPIENT {receptor}")
+
+
+def _activo(receptor, share, alias):
+    s = SHARES.get(share)
+    if s is None or receptor not in s["receptores"]:
+        raise PermissionError(f"{receptor} no tiene acceso al share {share}")
+    if alias not in s["activos"]:
+        raise PermissionError(f"{alias} no está en el share {share}")
+    return s["activos"][alias]
+
+
+def _filtrar(df, receptor, activo):
+    p = activo["particion"]
+    if p == "CURRENT_RECIPIENT().region":
+        df = df.filter(F.col("region") == RECEPTORES[receptor]["region"])
+    elif p:
+        for col, val in p.items():
+            df = df.filter(F.col(col) == val)
+    return df.select(*activo["columnas"]) if activo["columnas"] else df
+
+
+def leer_compartida(receptor, share, alias, version=None):
+    """Lo que ve el receptor: solo lo compartido, filtrado por partición. version= requiere WITH HISTORY."""
+    a = _activo(receptor, share, alias)
+    if version is not None and not a["historia"]:
+        raise PermissionError("Viaje en el tiempo no disponible: la tabla se compartió sin WITH HISTORY")
+    lector = spark.read.option("versionAsOf", version) if version is not None else spark.read
+    return _filtrar(lector.table(a["tabla"]), receptor, a)
+
+
+def cambios_compartidos(receptor, share, alias, desde_version):
+    """Como table_changes() / readChangeFeed del lado del receptor. Requiere WITH HISTORY."""
+    a = _activo(receptor, share, alias)
+    if not a["historia"]:
+        raise PermissionError("El CDF compartido requiere WITH HISTORY")
+    df = spark.read.option("readChangeFeed", "true").option("startingVersion", desde_version).table(a["tabla"])
+    return _filtrar(df, receptor, dict(a, columnas=(a["columnas"] + ["_change_type", "_commit_version"])
+                                       if a["columnas"] else None))
+
+
+# Clean room: dos colaboradores, notebooks que todos deben aprobar y salidas solo agregadas
+COLABORADORES = {"tienda": T["clientes_tienda"], "banco": T["clientes_banco"]}
+APROBACIONES = {}
+
+
+def aprobar(notebook, colaborador):
+    APROBACIONES.setdefault(notebook.__name__, set()).add(colaborador)
+    print(f"✍️ {colaborador} aprueba {notebook.__name__}")
+
+
+def ejecutar_en_clean_room(notebook, ejecutor):
+    """Ejecuta un notebook de la clean room. Ejecutarlo cuenta como aprobarlo; deben aprobarlo todos."""
+    aprobar(notebook, ejecutor)
+    faltan = set(COLABORADORES) - APROBACIONES[notebook.__name__]
+    if faltan:
+        raise PermissionError(f"Falta la aprobación de: {', '.join(sorted(faltan))}")
+    tablas = {k: spark.table(v) for k, v in COLABORADORES.items()}
+    salida = notebook(tablas)
+    salida.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T["salida_clean_room"])
+    print(f"✅ Salida escrita para {ejecutor}: {T['salida_clean_room']}")
+    return spark.table(T["salida_clean_room"])
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    SHARES.clear()
+    APROBACIONES.clear()
+
+
+borrar_todo()
+_crear_datos()
+print("✅ Preparación lista | receptores:", ", ".join(RECEPTORES))
+print("   crear_share, agregar_tabla, conceder, revocar, leer_compartida, cambios_compartidos,")
+print("   aprobar, ejecutar_en_clean_room, borrar_todo, T")
+'''
