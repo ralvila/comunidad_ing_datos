@@ -1252,3 +1252,258 @@ print("✅ Preparación lista | receptores:", ", ".join(RECEPTORES))
 print("   crear_share, agregar_tabla, conceder, revocar, leer_compartida, cambios_compartidos,")
 print("   aprobar, ejecutar_en_clean_room, borrar_todo, T")
 '''
+
+PREP_B14 = r'''
+# 🧰 Preparación del Bloque 14: un job de producción (JSON de la API 2.2) y un motor local que lo ejecuta
+import copy
+import json
+import re
+from pyspark.sql import functions as F
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("ventas_bronce", "ventas_ciudad", "auditoria")}
+CIUDADES = ["Bogotá", "Medellín", "Cali"]
+
+JOB = {
+    "name": f"curso_dep_{PREFIJO}_ventas_diarias",
+    "parameters": [{"name": "fecha", "default": "2026-06-01"}, {"name": "ciudades", "default": json.dumps(CIUDADES)}],
+    "environments": [{"environment_key": "default", "spec": {"environment_version": "4"}}],
+    "performance_target": "STANDARD",
+    "max_concurrent_runs": 1,
+    "timeout_seconds": 3600,
+    "health": {"rules": [{"metric": "RUN_DURATION_SECONDS", "op": "GREATER_THAN", "value": 1800}]},
+    "email_notifications": {"on_failure": ["datos-oncall@empresa.com"],
+                            "on_duration_warning_threshold_exceeded": ["datos-oncall@empresa.com"]},
+    "schedule": {"quartz_cron_expression": "0 0 6 * * ?", "timezone_id": "America/Bogota", "pause_status": "PAUSED"},
+    "tasks": [
+        {"task_key": "ingestar", "environment_key": "default", "max_retries": 2, "min_retry_interval_millis": 60000,
+         "notebook_task": {"notebook_path": "../src/ingestar", "base_parameters": {"fecha": "{{job.parameters.fecha}}"}}},
+        {"task_key": "validar", "depends_on": [{"task_key": "ingestar"}], "environment_key": "default",
+         "notebook_task": {"notebook_path": "../src/validar"}},
+        {"task_key": "hay_datos", "depends_on": [{"task_key": "validar"}],
+         "condition_task": {"op": "GREATER_THAN", "left": "{{tasks.validar.values.filas}}", "right": "0"}},
+        {"task_key": "por_ciudad", "depends_on": [{"task_key": "hay_datos", "outcome": "true"}],
+         "for_each_task": {"inputs": "{{job.parameters.ciudades}}", "concurrency": 2,
+                           "task": {"task_key": "por_ciudad_iteracion", "environment_key": "default",
+                                    "notebook_task": {"notebook_path": "../src/agregar_ciudad",
+                                                      "base_parameters": {"ciudad": "{{input}}"}}}}},
+        {"task_key": "avisar_sin_datos", "depends_on": [{"task_key": "hay_datos", "outcome": "false"}],
+         "notebook_task": {"notebook_path": "../src/avisar"}},
+        {"task_key": "auditar", "depends_on": [{"task_key": "por_ciudad"}, {"task_key": "avisar_sin_datos"}],
+         "run_if": "ALL_DONE", "notebook_task": {"notebook_path": "../src/auditar"}},
+    ],
+}
+
+
+class Contexto:
+    """Lo que un notebook de tarea ve: widgets (parámetros) y task values, como dbutils.widgets y dbutils.jobs.taskValues."""
+    def __init__(self, motor, tarea, parametros):
+        self.motor, self.tarea, self.parametros = motor, tarea, parametros
+
+    def widget(self, nombre):
+        return self.parametros[nombre]
+
+    def set_valor(self, clave, valor):
+        json.dumps(valor)                      # los task values deben ser serializables en JSON (≤ 48 KiB)
+        self.motor.valores.setdefault(self.tarea, {})[clave] = valor
+
+    def get_valor(self, tarea, clave, default=None):
+        return self.motor.valores.get(tarea, {}).get(clave, default)
+
+
+def ingestar(ctx):
+    fecha = ctx.widget("fecha")
+    n = 0 if fecha.endswith("-07") else 90            # el día 7 no llega nada (para probar el If/Else)
+    df = spark.range(n).select(F.lit(fecha).cast("date").alias("fecha"),
+                               F.element_at(F.array(*[F.lit(c) for c in CIUDADES]), (F.col("id") % 3 + 1).cast("int"))
+                               .alias("ciudad"), (F.col("id") * 13 % 200 + 10).cast("double").alias("monto"))
+    df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(T["ventas_bronce"])
+    ctx.set_valor("filas_ingeridas", n)
+
+
+def validar(ctx):
+    filas = spark.table(T["ventas_bronce"]).filter("monto > 0").count()
+    ctx.set_valor("filas", filas)
+
+
+def agregar_ciudad(ctx):
+    ciudad = ctx.widget("ciudad")
+    if ciudad in MOTOR_FALLOS.get("ciudades_que_fallan", set()):
+        raise RuntimeError(f"Error al agregar {ciudad}")
+    r = (spark.table(T["ventas_bronce"]).filter(F.col("ciudad") == ciudad)
+         .agg(F.count("*").alias("ventas"), F.sum("monto").alias("monto")).first())
+    fila = spark.createDataFrame([(ciudad, r.ventas, float(r.monto or 0))], "ciudad STRING, ventas BIGINT, monto DOUBLE")
+    if spark.catalog.tableExists(T["ventas_ciudad"]):
+        spark.sql(f"DELETE FROM {T['ventas_ciudad']} WHERE ciudad = '{ciudad}'")
+    fila.write.mode("append").saveAsTable(T["ventas_ciudad"])
+
+
+def avisar(ctx):
+    print("   📣 Aviso: hoy no llegaron ventas")
+
+
+def auditar(ctx):
+    estados = {k: v for k, v in ctx.motor.estados.items() if k != "auditar"}
+    spark.createDataFrame([(json.dumps(estados),)], "estados STRING").write.mode("append").saveAsTable(T["auditoria"])
+
+
+NOTEBOOKS = {"../src/ingestar": ingestar, "../src/validar": validar, "../src/agregar_ciudad": agregar_ciudad,
+             "../src/avisar": avisar, "../src/auditar": auditar}
+MOTOR_FALLOS = {}      # {"intentos": {task_key: n_intentos_que_fallan}, "ciudades_que_fallan": {...}}
+
+
+class Motor:
+    """Ejecuta un job en local con la semántica de Lakeflow Jobs: depends_on, run_if, condition_task, for_each_task,
+    task values, referencias {{...}}, reintentos y estado final por tareas hoja. No reemplaza a Databricks."""
+    OPS = {"EQUAL_TO": lambda a, b: a == b, "NOT_EQUAL": lambda a, b: a != b,
+           "GREATER_THAN": lambda a, b: float(a) > float(b), "GREATER_THAN_OR_EQUAL": lambda a, b: float(a) >= float(b),
+           "LESS_THAN": lambda a, b: float(a) < float(b), "LESS_THAN_OR_EQUAL": lambda a, b: float(a) <= float(b)}
+
+    def __init__(self, job):
+        self.job = job
+        self.estados, self.valores, self.intentos, self.resultado_condicion, self.log = {}, {}, {}, {}, []
+
+    def _resolver(self, texto, parametros, entrada=None):
+        def sustituir(m):
+            ref = m.group(1).strip()
+            if ref == "input":
+                return entrada if isinstance(entrada, str) else json.dumps(entrada)
+            if ref.startswith("job.parameters."):
+                return parametros[ref.split(".", 2)[2]]
+            if ref.startswith("tasks.") and ".values." in ref:
+                _, tarea, _, clave = ref.split(".", 3)
+                v = self.valores.get(tarea, {}).get(clave)
+                return v if isinstance(v, str) else json.dumps(v)
+            if ref == "job.id":
+                return "123"
+            raise ValueError(f"Referencia no soportada: {{{{{ref}}}}}")
+        return re.sub(r"\{\{([^}]+)\}\}", sustituir, str(texto))
+
+    def _decidir(self, tarea):
+        deps = tarea.get("depends_on", [])
+        if not deps:
+            return "RUN"
+        efectivos = []
+        for d in deps:
+            e = self.estados[d["task_key"]]
+            if "outcome" in d and e == "SUCCESS" and self.resultado_condicion.get(d["task_key"]) != (d["outcome"] == "true"):
+                e = "EXCLUDED"                                    # rama de la condición que no se tomó
+            efectivos.append(e)
+        if all(e == "EXCLUDED" for e in efectivos):
+            return "EXCLUDED"
+        fallo = [e in ("FAILED", "UPSTREAM_FAILED") for e in efectivos]
+        regla = tarea.get("run_if", "ALL_SUCCESS")
+        si = {"ALL_SUCCESS": not any(fallo), "AT_LEAST_ONE_SUCCESS": not all(fallo), "NONE_FAILED": not any(fallo),
+              "ALL_DONE": True, "AT_LEAST_ONE_FAILED": any(fallo), "ALL_FAILED": all(fallo)}[regla]
+        if si:
+            return "RUN"
+        return "EXCLUDED" if regla in ("AT_LEAST_ONE_FAILED", "ALL_FAILED") else "UPSTREAM_FAILED"
+
+    def _ejecutar_notebook(self, task, parametros, entrada=None):
+        nt = task["notebook_task"]
+        params = {k: self._resolver(v, parametros, entrada) for k, v in nt.get("base_parameters", {}).items()}
+        params.update({k: v for k, v in parametros.items() if k not in params})
+        clave = task["task_key"]
+        maximo = task.get("max_retries", 0)
+        for intento in range(maximo + 1):
+            self.intentos[clave] = self.intentos.get(clave, 0) + 1
+            try:
+                if MOTOR_FALLOS.get("intentos", {}).get(clave, 0) >= self.intentos[clave]:
+                    raise RuntimeError(f"Fallo transitorio simulado (intento {self.intentos[clave]})")
+                NOTEBOOKS[nt["notebook_path"]](Contexto(self, clave, params))
+                return "SUCCESS"
+            except Exception as e:
+                self.log.append((clave, intento + 1, str(e)))
+                if intento < maximo:
+                    print(f"   🔁 {clave}: intento {intento + 1} falló ({e}); reintento")
+        return "FAILED"
+
+    def _ejecutar(self, tarea, parametros):
+        if "condition_task" in tarea:
+            c = tarea["condition_task"]
+            izq, der = self._resolver(c["left"], parametros), self._resolver(c["right"], parametros)
+            self.resultado_condicion[tarea["task_key"]] = self.OPS[c["op"]](izq, der)
+            print(f"   🔀 {tarea['task_key']}: {izq} {c['op']} {der} → {self.resultado_condicion[tarea['task_key']]}")
+            return "SUCCESS"
+        if "for_each_task" in tarea:
+            fe = tarea["for_each_task"]
+            entradas = json.loads(self._resolver(fe["inputs"], parametros))
+            resultados = [self._ejecutar_notebook(dict(fe["task"]), parametros, x) for x in entradas]
+            print(f"   🔁 {tarea['task_key']}: {len(entradas)} iteraciones (concurrencia {fe.get('concurrency', 1)}), "
+                  f"{resultados.count('FAILED')} fallidas")
+            return "FAILED" if "FAILED" in resultados else "SUCCESS"
+        return self._ejecutar_notebook(tarea, parametros)
+
+    def ejecutar(self, parametros=None, solo=None):
+        """Ejecuta el job (o, en una reparación, solo las tareas de `solo`). Devuelve el estado final."""
+        p = {x["name"]: x["default"] for x in self.job.get("parameters", [])}
+        p.update(parametros or {})
+        self.parametros = p
+        for tarea in orden_topologico(self.job):
+            clave = tarea["task_key"]
+            if solo is not None and clave not in solo:
+                continue
+            decision = self._decidir(tarea)
+            self.estados[clave] = self._ejecutar(tarea, p) if decision == "RUN" else decision
+            print(f"{'✅' if self.estados[clave] == 'SUCCESS' else '⏭️' if self.estados[clave] == 'EXCLUDED' else '❌'} "
+                  f"{clave}: {self.estados[clave]}")
+        return self.estado_final()
+
+    def estado_final(self):
+        hojas = tareas_hoja(self.job)
+        if any(self.estados.get(h) in ("FAILED", "UPSTREAM_FAILED") for h in hojas):
+            return "FAILED"
+        if any(e in ("FAILED", "UPSTREAM_FAILED") for e in self.estados.values()):
+            return "SUCCESS_WITH_FAILURES"
+        return "SUCCESS"
+
+    def reparar(self, parametros=None):
+        """Repair run: vuelve a ejecutar las tareas fallidas y todo lo que depende de ellas; conserva el resto."""
+        malas = {k for k, e in self.estados.items() if e in ("FAILED", "UPSTREAM_FAILED")}
+        afectadas = set(malas)
+        for t in orden_topologico(self.job):
+            if any(d["task_key"] in afectadas for d in t.get("depends_on", [])):
+                afectadas.add(t["task_key"])
+        print("🛠️ Reparando:", sorted(afectadas))
+        return self.ejecutar({**self.parametros, **(parametros or {})}, solo=afectadas)
+
+
+def orden_topologico(job):
+    tareas = {t["task_key"]: t for t in job["tasks"]}
+    hechas, orden = set(), []
+    while len(orden) < len(tareas):
+        listas = [t for k, t in tareas.items() if k not in hechas
+                  and all(d["task_key"] in hechas for d in t.get("depends_on", []))]
+        if not listas:
+            raise ValueError("El grafo de tareas tiene un ciclo o una dependencia inexistente")
+        for t in listas:
+            hechas.add(t["task_key"])
+            orden.append(t)
+    return orden
+
+
+def tareas_hoja(job):
+    con_hijos = {d["task_key"] for t in job["tasks"] for d in t.get("depends_on", [])}
+    return [t["task_key"] for t in job["tasks"] if t["task_key"] not in con_hijos]
+
+
+def crear_job_en_databricks(job):
+    """Solo en Databricks: crea o actualiza el job con la API REST 2.2 (sin programarlo: queda en PAUSED)."""
+    from databricks.sdk import WorkspaceClient
+    w = WorkspaceClient()
+    existentes = list(w.jobs.list(name=job["name"]))
+    if existentes:
+        w.api_client.do("POST", "/api/2.2/jobs/reset", body={"job_id": existentes[0].job_id, "new_settings": job})
+        return existentes[0].job_id
+    return w.api_client.do("POST", "/api/2.2/jobs/create", body=job)["job_id"]
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    MOTOR_FALLOS.clear()
+
+
+borrar_todo()
+print("✅ Preparación lista | job:", JOB["name"], "con", len(JOB["tasks"]), "tareas")
+print("   JOB, Motor(job).ejecutar(parametros) / .reparar(), MOTOR_FALLOS, orden_topologico, tareas_hoja, T")
+'''

@@ -568,6 +568,46 @@ CASOS = {
              "Las clean rooms empaquetadas (proveedor-consumidor) cambian el modelo de aprobación de todos."),
         ]),
     },
+    14: {
+        "control_flujo": ("¿qué control de flujo?", [
+            ("Si la validación no encuentra filas, no hay que procesar y sí avisar.", "si",
+             "Tarea If/else (condition_task) sobre un task value de la validación y dos ramas con outcome true/false."),
+            ("Hay que procesar 40 países con el mismo notebook, con un parámetro distinto.", "si",
+             "For each con la lista de países como entrada y una concurrencia razonable, en lugar de 40 tareas."),
+            ("Una tarea de limpieza debe correr aunque fallen las anteriores.", "si",
+             "Run if = ALL_DONE (o AT_LEAST_ONE_FAILED si solo debe correr cuando algo falle)."),
+            ("Pones ALL_DONE en la tarea que publica el informe a gerencia.", "no",
+             "Publicaría aunque los datos estén incompletos. Déjala en ALL_SUCCESS."),
+            ("Quieres anidar un For each dentro de otro For each.", "no",
+             "No se anidan directamente: la tarea interna de un For each puede ser una tarea Run job que llame a "
+             "otro job con su propio For each."),
+        ]),
+        "reintentos": ("¿reintentar, ponerle timeout o reparar?", [
+            ("La API del proveedor de tipos de cambio falla 1 de cada 50 llamadas por un rato.", "si",
+             "Reintentos con intervalo (max_retries, min_retry_interval_millis): es un fallo transitorio."),
+            ("Una tarea falla siempre por un error de sintaxis y tiene 5 reintentos.", "no",
+             "Los reintentos solo retrasan el error y gastan cómputo. Corrige el código y repara la ejecución."),
+            ("La tarea 7 de 10 falló tras 3 horas; las 6 primeras están bien.", "si",
+             "Repair run: solo vuelve a ejecutar la fallida y sus dependientes, con los task values de las demás."),
+            ("Una tarea a veces se queda colgada 8 horas y bloquea la siguiente ejecución.", "si",
+             "timeout_seconds en la tarea (y retry_on_timeout si tiene sentido), más una regla de salud de duración."),
+            ("Quieres reparar cambiando un parámetro solo para esta ejecución.", "si",
+             "Repair admite parameter overrides sin cambiar la definición del job."),
+        ]),
+        "computo": ("¿qué cómputo para la tarea?", [
+            ("Un job nocturno por lotes sin prisa por empezar.", "si",
+             "Serverless en modo STANDARD: arranca en minutos, pero usa menos DBU."),
+            ("Un job disparado por la llegada de archivos que debe terminar en minutos.", "si",
+             "Serverless PERFORMANCE_OPTIMIZED (el modo por defecto): arranca en menos de un minuto."),
+            ("Ejecutas el job de producción en el cluster all-purpose del equipo.", "no",
+             "Más caro y compartido. Usa serverless o un job cluster que se crea y se destruye con la ejecución."),
+            ("Una tarea necesita una librería nativa y una versión de Spark concreta que serverless no ofrece.",
+             "si", "Un job cluster clásico con la versión del runtime y las librerías necesarias."),
+            ("El notebook carga en pandas un archivo grande en el driver y se queda sin memoria.", "depende",
+             "La memoria alta de serverless sube la memoria del REPL. Pero lo mejor suele ser procesar con Spark en "
+             "lugar de pandas."),
+        ]),
+    },
 }
 
 
