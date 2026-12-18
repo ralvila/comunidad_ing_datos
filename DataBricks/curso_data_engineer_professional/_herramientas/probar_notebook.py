@@ -11,6 +11,7 @@ from pathlib import Path
 import nbformat
 
 RAIZ = Path(__file__).resolve().parents[1]
+os.environ.setdefault("PYSPARK_PYTHON", sys.executable)   # los workers usan el mismo Python (pyarrow)
 
 
 def celdas_codigo(ruta):

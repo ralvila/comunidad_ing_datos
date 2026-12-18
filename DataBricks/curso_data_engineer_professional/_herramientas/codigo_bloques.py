@@ -95,3 +95,62 @@ reiniciar_bloque()
 print("✅ Preparación lista: llegar_lote(), llegar_devoluciones(), leer_stream(), reiniciar_bloque()")
 print("   RUTA_KAFKA =", RUTA_KAFKA)
 '''
+
+# ════════════════════════════════════════ Bloque 2 ════════════════════════════════════════
+PREP_B02 = r'''
+# 🧰 Preparación del Bloque 2: visitas y pedidos con hora del evento, que llegan en lotes (algunos con retraso)
+import json
+import random
+from datetime import datetime, timedelta
+
+from pyspark.sql import functions as F
+
+RUTA_VISITAS = f"{RUTA_LANDING}/{PREFIJO}/visitas"
+RUTA_PEDIDOS = f"{RUTA_LANDING}/{PREFIJO}/pedidos"
+RUTA_CHK = f"{RUTA_CHECKPOINTS}/{PREFIJO}"
+ESQ_VISITAS = "id_visita BIGINT, id_cliente INT, pagina STRING, ts_visita TIMESTAMP"
+ESQ_PEDIDOS = "id_pedido BIGINT, id_cliente INT, monto DOUBLE, ts_pedido TIMESTAMP"
+INICIO = datetime(2026, 3, 1, 10, 0, 0)
+PAGINAS = ["inicio", "ofertas", "producto", "carrito"]
+
+
+def _fmt(t):
+    return t.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def llegar_lote(lote, tardios=0):
+    """Escribe el lote `lote`: 20 visitas en los 10 minutos [10:00 + 10*lote, +10) y 8 pedidos hechos entre 1 y 20
+    minutos después de una visita (el último, del cliente 11, que no navega por la web). Con tardios=k, añade k visitas de hace 40 minutos (datos que llegan tarde)."""
+    rnd = random.Random(2000 + lote)
+    base = INICIO + timedelta(minutes=10 * lote)
+    visitas, pedidos = [], []
+    for i in range(20):
+        t = base + timedelta(seconds=30 * i)
+        visitas.append({"id_visita": lote * 100 + i, "id_cliente": rnd.randint(1, 10),
+                        "pagina": rnd.choice(PAGINAS), "ts_visita": _fmt(t)})
+    for j in range(8):
+        v = visitas[rnd.randrange(20)]
+        t = datetime.strptime(v["ts_visita"], "%Y-%m-%d %H:%M:%S") + timedelta(minutes=rnd.randint(1, 20))
+        cliente = v["id_cliente"] if j < 7 else 11            # el último pedido es de un cliente sin visitas
+        pedidos.append({"id_pedido": lote * 100 + j, "id_cliente": cliente,
+                        "monto": round(rnd.uniform(10, 300), 2), "ts_pedido": _fmt(t)})
+    for k in range(tardios):
+        visitas.append({"id_visita": lote * 100 + 50 + k, "id_cliente": 1, "pagina": "inicio",
+                        "ts_visita": _fmt(base - timedelta(minutes=40) + timedelta(seconds=k))})
+    escribir_texto(f"{RUTA_VISITAS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in visitas) + "\n")
+    escribir_texto(f"{RUTA_PEDIDOS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in pedidos) + "\n")
+
+
+def stream_de(ruta, esquema):
+    """Fuente de streaming de archivos JSON: un archivo (= un lote) por micro-lote, para ver el efecto de cada lote."""
+    return spark.readStream.schema(esquema).option("maxFilesPerTrigger", 1).json(ruta)
+
+
+def reiniciar_bloque():
+    borrar_ruta(f"{RUTA_LANDING}/{PREFIJO}")
+    borrar_ruta(RUTA_CHK)
+
+
+reiniciar_bloque()
+print("✅ Preparación lista: llegar_lote(lote, tardios=0), stream_de(ruta, esquema), reiniciar_bloque()")
+'''
