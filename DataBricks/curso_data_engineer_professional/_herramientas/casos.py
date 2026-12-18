@@ -147,6 +147,44 @@ CASOS = {
              "origen.", "no", "try_cast no sirve aquí. Usa CAST con ANSI activo: falla y avisa."),
         ]),
     },
+    4: {
+        "cdc": ("¿CDC o copia completa?", [
+            ("Una tabla de 500 millones de filas cambia un 0,1 % al día y hoy se copia entera cada noche.", "si",
+             "CDC: solo viajan los cambios. La carga pasa de horas a minutos y la base sufre menos."),
+            ("Una tabla de parámetros de 200 filas que cambia una vez al mes.", "no",
+             "Copiarla entera es más simple y barato que montar CDC."),
+            ("La base origen no tiene activado el log de cambios y el DBA no permite activarlo.", "no",
+             "Sin log no hay CDC real. Lo alternativo es comparar snapshots (AUTO CDC FROM SNAPSHOT, Bloque 10) o "
+             "cargas incrementales por una columna de fecha de modificación."),
+        ]),
+        "scd1": ("¿SCD tipo 1?", [
+            ("Un cliente corrige un error de tecleo en su correo.", "si",
+             "Nadie necesita el correo mal escrito: sobrescribir (SCD1) es lo correcto."),
+            ("Las ventas históricas deben atribuirse a la región donde vivía el cliente al comprar.", "no",
+             "SCD1 no sirve aquí: perdería la región antigua. Usa SCD2 para la ciudad o región."),
+            ("Los cambios llegan por Kafka con varias particiones y pueden llegar desordenados.", "depende",
+             "SCD1 sirve, pero solo si el MERGE compara la secuencia de la base (s.secuencia > t.secuencia)."),
+        ]),
+        "scd2": ("¿SCD tipo 2?", [
+            ("Auditoría pide saber qué límite de crédito tenía cada cliente en cualquier fecha pasada.", "si",
+             "Es justo para lo que sirve SCD2: una fila por versión con vigente_desde y vigente_hasta."),
+            ("Una columna 'ultima_conexion' cambia en cada login (decenas de veces al día por cliente).", "no",
+             "Con SCD2 la dimensión explotaría de versiones. Usa SCD1 para esa columna (TRACK HISTORY solo en las "
+             "columnas que importan)."),
+            ("Un cliente pide que borres sus datos personales (derecho al olvido) y la dimensión es SCD2.", "depende",
+             "Cerrar la versión no basta: hay que borrar o anonimizar todas sus versiones y luego purgar los "
+             "archivos (Bloque 5)."),
+        ]),
+        "autocdc": ("¿MERGE manual o AUTO CDC?", [
+            ("Un pipeline declarativo recibe un feed CDC desordenado con borrados y necesita SCD2.", "si",
+             "Usa AUTO CDC: SEQUENCE BY, APPLY AS DELETE y STORED AS SCD TYPE 2 resuelven todo sin código propio."),
+            ("Un job de Structured Streaming existente (sin pipelines declarativos) aplica cambios simples por clave.",
+             "depende", "Un foreachBatch con MERGE es razonable. Si la lógica crece (borrados tardíos, SCD2), "
+                        "migrar a AUTO CDC ahorra errores."),
+            ("Hay que corregir a mano 30 filas mal cargadas ayer.", "no",
+             "AUTO CDC no hace falta aquí. Basta un MERGE o UPDATE puntual sobre la tabla."),
+        ]),
+    },
 }
 
 

@@ -209,3 +209,67 @@ def reiniciar_bloque():
 reiniciar_bloque()
 print("✅ Preparación lista: llegar_lote(lote), stream_crudos(), crudos(), ESQ_CRUDO, reiniciar_bloque()")
 '''
+
+# ════════════════════════════════════════ Bloque 4 ════════════════════════════════════════
+PREP_B04 = r'''
+# 🧰 Preparación del Bloque 4: un feed CDC de la tabla de clientes de la base de datos operativa
+import json
+from datetime import datetime, timedelta
+
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+RUTA_CDC = f"{RUTA_LANDING}/{PREFIJO}/cdc_clientes"
+RUTA_CHK = f"{RUTA_CHECKPOINTS}/{PREFIJO}"
+ESQ_CDC = ("id_cliente INT, nombre STRING, email STRING, ciudad STRING, operacion STRING, "
+           "secuencia BIGINT, ts_cambio TIMESTAMP")
+_T0 = datetime(2026, 5, 1, 9, 0, 0)
+CIUDADES = ["Bogotá", "Medellín", "Cali", "Lima", "Quito"]
+
+
+def _cambio(id_cliente, operacion, secuencia, ciudad=None, nombre=None):
+    return {"id_cliente": id_cliente,
+            "nombre": None if operacion == "DELETE" else (nombre or f"Cliente {id_cliente}"),
+            "email": None if operacion == "DELETE" else f"cliente{id_cliente}@correo.com",
+            "ciudad": None if operacion == "DELETE" else (ciudad or CIUDADES[id_cliente % 5]),
+            "operacion": operacion, "secuencia": secuencia,
+            "ts_cambio": (_T0 + timedelta(minutes=secuencia)).strftime("%Y-%m-%d %H:%M:%S")}
+
+
+LOTES_CDC = {
+    # Carga inicial: 10 clientes
+    0: [_cambio(i, "INSERT", i) for i in range(1, 11)],
+    # Cambios: 2 y 3 se mudan (3 dos veces en el mismo lote), 4 se da de baja, llega el 11
+    1: [_cambio(2, "UPDATE", 20, "Lima"), _cambio(3, "UPDATE", 21, "Quito"), _cambio(4, "DELETE", 22),
+        _cambio(3, "UPDATE", 23, "Cali"), _cambio(11, "INSERT", 24)],
+    # Más cambios: un cambio ATRASADO del 2 (secuencia 15 < 20, debe ignorarse), el 5 cambia de nombre,
+    # el 11 se da de baja y el 3 vuelve a mudarse
+    2: [_cambio(2, "UPDATE", 15, "Medellín"), _cambio(5, "UPDATE", 30, nombre="Cliente Cinco"),
+        _cambio(11, "DELETE", 31), _cambio(3, "UPDATE", 32, "Bogotá")],
+}
+
+
+def llegar_lote(lote):
+    """Escribe el lote `lote` (0, 1 o 2) del feed CDC en RUTA_CDC."""
+    filas = "\n".join(json.dumps(c, ensure_ascii=False) for c in LOTES_CDC[lote]) + "\n"
+    escribir_texto(f"{RUTA_CDC}/lote_{lote:03d}.json", filas, orden=lote)
+
+
+def stream_cdc():
+    """Feed CDC en streaming, un archivo (lote) por micro-lote."""
+    return spark.readStream.schema(ESQ_CDC).option("maxFilesPerTrigger", 1).json(RUTA_CDC)
+
+
+def feed():
+    """El feed CDC completo en batch."""
+    return spark.read.schema(ESQ_CDC).json(RUTA_CDC)
+
+
+def reiniciar_bloque():
+    borrar_ruta(f"{RUTA_LANDING}/{PREFIJO}")
+    borrar_ruta(RUTA_CHK)
+
+
+reiniciar_bloque()
+print("✅ Preparación lista: llegar_lote(0|1|2), stream_cdc(), feed(), ESQ_CDC, reiniciar_bloque()")
+'''
