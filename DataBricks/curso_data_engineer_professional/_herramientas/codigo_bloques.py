@@ -1683,3 +1683,143 @@ _crear_pedidos()
 print("✅ Preparación lista |", len(CORRIDAS), "ejecuciones de", len(JOBS), "jobs")
 print("   api_get(ruta, **params), Alerta(...), perfilar(tabla, columna_tiempo, columnas), JOBS, T")
 '''
+
+PREP_B16 = r'''
+# 🧰 Preparación del Bloque 16: copias de tablas del sistema (billing, lakeflow, access, query) con datos del curso
+from datetime import datetime, timedelta
+from pyspark.sql import functions as F
+from pyspark.sql.window import Window
+
+USAR_SISTEMA_REAL = False     # en Databricks, True apunta SIS al catálogo system real (necesitas permisos)
+_NOMBRES = ["billing.usage", "billing.list_prices", "lakeflow.jobs", "lakeflow.job_run_timeline",
+            "access.audit", "access.table_lineage", "query.history"]
+SIS = {n: (f"system.{n}" if EN_DATABRICKS and USAR_SISTEMA_REAL else tabla(f"{PREFIJO}_sys_{n.replace('.', '_')}"))
+       for n in _NOMBRES}
+WS = 1234567890
+_D0 = datetime(2026, 6, 1)
+JOBS_DEF = {11: ("ventas_diarias", "ana@empresa.com", {"equipo": "ventas"}),
+            12: ("ingesta_crm", "luis@empresa.com", {"equipo": "datos"}),
+            13: ("modelo_churn", "sp-ml", {"equipo": "ml"}),
+            14: ("reporte_finanzas", "marta@empresa.com", {})}
+
+
+def _crear():
+    # lakeflow.jobs: una fila por cambio de la definición (el job 12 se renombró el día 15; el 14 se borró)
+    jobs = [(WS, j, n, o, t, _D0 - timedelta(days=30), None) for j, (n, o, t) in JOBS_DEF.items()]
+    jobs += [(WS, 12, "ingesta_crm_v2", "luis@empresa.com", {"equipo": "datos"}, _D0 + timedelta(days=14), None),
+             (WS, 14, "reporte_finanzas", "marta@empresa.com", {}, _D0 + timedelta(days=20), _D0 + timedelta(days=20))]
+    spark.createDataFrame(jobs, "workspace_id BIGINT, job_id BIGINT, name STRING, creator_id STRING, "
+                                "tags MAP<STRING,STRING>, change_time TIMESTAMP, delete_time TIMESTAMP") \
+        .write.mode("overwrite").saveAsTable(SIS["lakeflow.jobs"])
+    runs, usage, rid = [], [], 0
+    for d in range(30):
+        dia = _D0 + timedelta(days=d)
+        for j, (nombre, dueno, tags) in JOBS_DEF.items():
+            if j == 14 and d >= 20:
+                continue
+            rid += 1
+            horas = 3 if j == 13 else 1                                # el modelo tarda 2 h 40 min
+            inicio = dia + timedelta(hours=2 + j % 3)
+            fin = inicio + timedelta(minutes=160 if j == 13 else 20 + (d * 7 + j) % 25)
+            falla = (j == 12 and d in (5, 6, 7)) or (j == 13 and d == 18)
+            # job_run_timeline: una fila por cada hora que dura la ejecución
+            t = inicio
+            while t < fin:
+                corte = min(fin, t.replace(minute=0, second=0) + timedelta(hours=1))
+                ultimo = corte == fin
+                runs.append((WS, j, rid, t, corte, "CRON", "JOB_RUN",
+                             ("FAILED" if falla else "SUCCEEDED") if ultimo else None,
+                             ("RUN_EXECUTION_ERROR" if falla else "SUCCESS") if ultimo else None))
+                t = corte
+            sku = "PREMIUM_JOBS_SERVERLESS_COMPUTE_US_EAST" if j != 13 else "PREMIUM_JOBS_COMPUTE"
+            dbus = round((fin - inicio).total_seconds() / 3600 * (12 if j == 13 else 4), 3)
+            usage.append((WS, f"r{rid}", sku, "AWS", inicio, fin, dia.date(), tags, "DBU", dbus,
+                          {"job_id": str(j), "job_run_id": str(rid), "warehouse_id": None, "cluster_id": None},
+                          {"run_as": dueno}, "JOBS", {"is_serverless": j != 13}))
+        # un SQL warehouse y un cluster all-purpose del equipo de analítica
+        usage.append((WS, f"w{d}", "PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST", "AWS", dia, dia + timedelta(hours=8),
+                      dia.date(), {"equipo": "analitica"}, "DBU", 24.0 + (d % 5),
+                      {"job_id": None, "job_run_id": None, "warehouse_id": "wh1", "cluster_id": None},
+                      {"run_as": None}, "SQL", {"is_serverless": True}))
+        usage.append((WS, f"c{d}", "PREMIUM_ALL_PURPOSE_COMPUTE", "AWS", dia, dia + timedelta(hours=10),
+                      dia.date(), {} if d % 2 else {"equipo": "analitica"}, "DBU", 30.0,
+                      {"job_id": None, "job_run_id": None, "warehouse_id": None, "cluster_id": "c-777"},
+                      {"run_as": None}, "ALL_PURPOSE", {"is_serverless": False}))
+    spark.createDataFrame(runs, "workspace_id BIGINT, job_id BIGINT, run_id BIGINT, period_start_time TIMESTAMP, "
+                                "period_end_time TIMESTAMP, trigger_type STRING, run_type STRING, "
+                                "result_state STRING, termination_code STRING") \
+        .write.mode("overwrite").saveAsTable(SIS["lakeflow.job_run_timeline"])
+    spark.createDataFrame(usage, "workspace_id BIGINT, record_id STRING, sku_name STRING, cloud STRING, "
+                                 "usage_start_time TIMESTAMP, usage_end_time TIMESTAMP, usage_date DATE, "
+                                 "custom_tags MAP<STRING,STRING>, usage_unit STRING, usage_quantity DOUBLE, "
+                                 "usage_metadata STRUCT<job_id: STRING, job_run_id: STRING, warehouse_id: STRING, "
+                                 "cluster_id: STRING>, identity_metadata STRUCT<run_as: STRING>, "
+                                 "billing_origin_product STRING, product_features STRUCT<is_serverless: BOOLEAN>") \
+        .write.mode("overwrite").saveAsTable(SIS["billing.usage"])
+    precios = [("PREMIUM_JOBS_SERVERLESS_COMPUTE_US_EAST", 0.35, _D0 - timedelta(days=365), _D0 + timedelta(days=15)),
+               ("PREMIUM_JOBS_SERVERLESS_COMPUTE_US_EAST", 0.30, _D0 + timedelta(days=15), None),   # bajó el día 16
+               ("PREMIUM_JOBS_COMPUTE", 0.15, _D0 - timedelta(days=365), None),
+               ("PREMIUM_SERVERLESS_SQL_COMPUTE_US_EAST", 0.70, _D0 - timedelta(days=365), None),
+               ("PREMIUM_ALL_PURPOSE_COMPUTE", 0.55, _D0 - timedelta(days=365), None)]
+    spark.createDataFrame([(s, "AWS", "USD", "DBU", ini, fin, {"default": str(p), "effective_list": {"default": str(p)}})
+                           for s, p, ini, fin in precios],
+                          "sku_name STRING, cloud STRING, currency_code STRING, usage_unit STRING, "
+                          "price_start_time TIMESTAMP, price_end_time TIMESTAMP, "
+                          "pricing STRUCT<default: STRING, effective_list: STRUCT<default: STRING>>") \
+        .write.mode("overwrite").saveAsTable(SIS["billing.list_prices"])
+    audit = []
+    for d in range(30):
+        dia = _D0 + timedelta(days=d, hours=9)
+        audit.append((dia, dia.date(), WS, "ana@empresa.com", "unityCatalog", "getTable",
+                      {"full_name_arg": "main.ventas.pedidos"}, 200, "10.0.0.5"))
+        if d in (10, 11):
+            for k in range(4):                                          # intentos sin permiso
+                audit.append((dia + timedelta(minutes=k), dia.date(), WS, "becario@empresa.com", "unityCatalog",
+                              "getTable", {"full_name_arg": "main.rrhh.salarios"}, 403, "181.50.3.9"))
+        if d == 12:
+            audit.append((dia, dia.date(), WS, "marta@empresa.com", "unityCatalog", "updatePermissions",
+                          {"securable_full_name": "main.rrhh.salarios", "changes": "GRANT SELECT TO becario"},
+                          200, "10.0.0.8"))
+        audit.append((dia, dia.date(), WS, "luis@empresa.com", "jobs", "runNow", {"job_id": "12"}, 200, "10.0.0.6"))
+    spark.createDataFrame(audit, "event_time TIMESTAMP, event_date DATE, workspace_id BIGINT, user_email STRING, "
+                                 "service_name STRING, action_name STRING, request_params MAP<STRING,STRING>, "
+                                 "status_code INT, source_ip_address STRING") \
+        .select("event_time", "event_date", "workspace_id", F.struct(F.col("user_email").alias("email"))
+                .alias("user_identity"), "service_name", "action_name", "request_params",
+                F.struct(F.col("status_code")).alias("response"), "source_ip_address") \
+        .write.mode("overwrite").saveAsTable(SIS["access.audit"])
+    linaje = [("main.bronce.pedidos", "main.plata.pedidos", "JOB", "11"),
+              ("main.plata.pedidos", "main.oro.ventas_dia", "JOB", "11"),
+              ("main.plata.clientes", "main.oro.ventas_dia", "JOB", "11"),
+              ("main.bronce.crm", "main.plata.clientes", "JOB", "12"),
+              ("main.oro.ventas_dia", "main.oro.reporte_mensual", "NOTEBOOK", "n-55"),
+              ("main.plata.clientes", "main.ml.features_churn", "JOB", "13")]
+    spark.createDataFrame([(s, t, e, i, _D0) for s, t, e, i in linaje],
+                          "source_table_full_name STRING, target_table_full_name STRING, entity_type STRING, "
+                          "entity_id STRING, event_time TIMESTAMP").write.mode("overwrite") \
+        .saveAsTable(SIS["access.table_lineage"])
+    consultas = [(f"q{i}", ["ana@empresa.com", "luis@empresa.com", "marta@empresa.com"][i % 3], "FINISHED" if i % 17
+                  else "FAILED", "wh1", 1000 + (i * 7919) % 90000, (i * 104729) % 5_000_000_000,
+                  "SELECT * FROM main.oro.ventas_dia" if i % 4 else "SELECT * FROM main.plata.pedidos",
+                  _D0 + timedelta(hours=i)) for i in range(1, 501)]
+    spark.createDataFrame(consultas, "statement_id STRING, executed_by STRING, execution_status STRING, "
+                                     "warehouse_id STRING, total_duration_ms BIGINT, read_bytes BIGINT, "
+                                     "statement_text STRING, start_time TIMESTAMP") \
+        .select("statement_id", "executed_by", "execution_status", F.struct("warehouse_id").alias("compute"),
+                "total_duration_ms", "read_bytes", "statement_text", "start_time") \
+        .write.mode("overwrite").saveAsTable(SIS["query.history"])
+
+
+def borrar_todo():
+    if not (EN_DATABRICKS and USAR_SISTEMA_REAL):
+        for t in SIS.values():
+            spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+if not (EN_DATABRICKS and USAR_SISTEMA_REAL):
+    borrar_todo()
+    _crear()
+print("✅ Preparación lista | tablas del sistema del curso:")
+for n, t in SIS.items():
+    print(f"   SIS['{n}'] → {t}")
+'''

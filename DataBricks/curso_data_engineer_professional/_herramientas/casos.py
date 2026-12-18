@@ -646,6 +646,47 @@ CASOS = {
              "Eso no es monitoreo: es una expectation en el pipeline (Bloque 11) o una restricción CHECK."),
         ]),
     },
+    16: {
+        "costo": ("¿cómo calculo el costo?", [
+            ("Quieres el costo en dólares de cada job del mes.", "si",
+             "usage × list_prices por sku_name, cloud y la vigencia del precio (usage_end_time entre "
+             "price_start_time y price_end_time), agrupado por usage_metadata.job_id."),
+            ("Unes usage con list_prices solo por sku_name.", "no",
+             "Si el precio cambió en el mes, cada fila de uso se duplica con los dos precios. Une también por la "
+             "vigencia del precio."),
+            ("Finanzas quiere el gasto por equipo y la mitad de los recursos no tiene etiquetas.", "depende",
+             "custom_tags reparte lo etiquetado; lo demás queda sin asignar. Obliga etiquetas con políticas de "
+             "cómputo y presupuestos, y reporta el gasto sin etiqueta."),
+            ("Quieres el nombre actual de cada job junto a su costo.", "si",
+             "lakeflow.jobs guarda una fila por cambio: toma la más reciente por job (row_number o QUALIFY)."),
+            ("Esperas ver el gasto de hace 10 minutos.", "no",
+             "Las tablas del sistema no son tiempo real: se actualizan con horas de retraso."),
+        ]),
+        "auditoria": ("¿lo encuentro en las tablas del sistema?", [
+            ("¿Quién intentó leer la tabla de salarios sin permiso esta semana?", "si",
+             "system.access.audit: service_name = 'unityCatalog', request_params con la tabla y "
+             "response.status_code = 403."),
+            ("¿Qué tablas se verían afectadas si cambio la columna id de plata.clientes?", "si",
+             "system.access.table_lineage (y column_lineage): recorre los destinos aguas abajo."),
+            ("¿Qué consultas leyeron más datos en el warehouse?", "si",
+             "system.query.history: read_bytes, total_duration_ms, executed_by y statement_text."),
+            ("¿Cuál es el contenido de las filas que leyó un usuario?", "no",
+             "La auditoría registra acciones y parámetros, nunca los datos leídos."),
+            ("Necesitas auditoría de hace dos años.", "depende",
+             "La auditoría se guarda 395 días (unos 13 meses): para más, copia periódicamente lo que necesites a tus propias tablas."),
+        ]),
+        "permisos": ("¿quién puede consultarlas?", [
+            ("Un analista de FinOps necesita consultar billing.usage.", "si",
+             "Un usuario que sea admin de la cuenta y del metastore le da USE CATALOG system, USE SCHEMA billing y "
+             "SELECT sobre las tablas que necesita."),
+            ("Das SELECT sobre todo el catálogo system a todos los usuarios.", "no",
+             "access.audit y query.history contienen información sensible (IP, sentencias). Da solo lo necesario."),
+            ("Quieres que cada equipo vea solo el costo de sus jobs.", "si",
+             "Una vista sobre usage filtrada por etiqueta o por usuario (o una vista dinámica) y permisos sobre la vista."),
+            ("Intentas hacer DELETE en system.billing.usage para limpiar pruebas.", "no",
+             "Las tablas del sistema son de solo lectura."),
+        ]),
+    },
 }
 
 
