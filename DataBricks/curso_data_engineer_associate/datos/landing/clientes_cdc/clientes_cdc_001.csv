@@ -1,0 +1,41 @@
+id_cliente,nombre,email,ciudad,operacion,secuencia,fecha_cambio
+501,Andrés Rojas,nuevo501@correo.example,Bogotá,INSERT,1,2025-02-01 08:57:00
+502,Mateo Ramírez,nuevo502@correo.example,Ciudad de México,INSERT,2,2025-02-01 09:09:00
+271,Laura Sánchez,actualizado271.1@correo.example,Arequipa,UPDATE,3,2025-02-01 09:15:00
+503,Tomás Sánchez,nuevo503@correo.example,Ciudad de México,INSERT,4,2025-02-01 09:46:00
+120,Santiago López,,Valencia,DELETE,5,2025-02-01 09:55:00
+505,Valentina Rodríguez,nuevo505@correo.example,Bogotá,INSERT,7,2025-02-01 12:06:00
+504,Isabella Moreno,nuevo504@correo.example,Bogotá,INSERT,6,2025-02-01 10:56:00
+496,María Flores,actualizado496.1@correo.example,Santiago,UPDATE,8,2025-02-01 12:47:00
+12,Sofía Díaz,actualizado12.1@correo.example,Cali,UPDATE,9,2025-02-01 13:09:00
+506,Martín Torres,nuevo506@correo.example,Bogotá,INSERT,10,2025-02-01 13:12:00
+507,Diego Pérez,nuevo507@correo.example,Madrid,INSERT,11,2025-02-01 13:42:00
+508,Martín Ortiz,nuevo508@correo.example,Santiago,INSERT,12,2025-02-01 14:41:00
+148,Valentina López,actualizado148.1@correo.example,Monterrey,UPDATE,13,2025-02-01 14:49:00
+499,Felipe Ortiz,actualizado499.1@correo.example,Valparaíso,UPDATE,14,2025-02-01 14:58:00
+281,Carlos Castro,actualizado281.1@correo.example,Barcelona,UPDATE,15,2025-02-01 15:58:00
+509,Lucía Moreno,nuevo509@correo.example,Lima,INSERT,16,2025-02-01 16:01:00
+311,Isabella Pérez,actualizado311.1@correo.example,Cali,UPDATE,17,2025-02-01 16:20:00
+222,Laura Flores,,Medellín,DELETE,18,2025-02-01 17:04:00
+257,Jorge Gómez,actualizado257.1@correo.example,Santiago,UPDATE,19,2025-02-01 17:52:00
+169,Tomás López,actualizado169.1@correo.example,Guadalajara,UPDATE,20,2025-02-01 18:31:00
+510,Carlos Flores,nuevo510@correo.example,Ciudad de México,INSERT,21,2025-02-01 19:54:00
+35,Ana Rojas,actualizado35.1@correo.example,Córdoba,UPDATE,22,2025-02-01 21:05:00
+446,Andrés Gómez,,Valparaíso,DELETE,23,2025-02-01 21:37:00
+491,Santiago Vargas,actualizado491.1@correo.example,Monterrey,UPDATE,24,2025-02-01 21:42:00
+382,Felipe Rodríguez,actualizado382.1@correo.example,Buenos Aires,UPDATE,25,2025-02-01 23:01:00
+13,Ana Flores,actualizado13.1@correo.example,Valencia,UPDATE,26,2025-02-02 00:05:00
+53,Lucía López,actualizado53.1@correo.example,Córdoba,UPDATE,27,2025-02-02 01:01:00
+327,Camila Rojas,actualizado327.1@correo.example,Ciudad de México,UPDATE,28,2025-02-02 01:35:00
+220,Jorge Martínez,actualizado220.1@correo.example,Arequipa,UPDATE,29,2025-02-02 02:31:00
+104,Santiago Moreno,actualizado104.1@correo.example,Buenos Aires,UPDATE,30,2025-02-02 03:48:00
+15,Lucía Ramírez,actualizado15.1@correo.example,Lima,UPDATE,31,2025-02-02 04:37:00
+474,Isabella López,actualizado474.1@correo.example,Bogotá,UPDATE,32,2025-02-02 04:39:00
+330,Daniela Pérez,actualizado330.1@correo.example,Monterrey,UPDATE,33,2025-02-02 04:48:00
+511,Laura Díaz,nuevo511@correo.example,Ciudad de México,INSERT,34,2025-02-02 05:29:00
+512,Paula Gómez,nuevo512@correo.example,Santiago,INSERT,35,2025-02-02 06:11:00
+513,María Torres,nuevo513@correo.example,Santiago,INSERT,36,2025-02-02 07:18:00
+463,Mateo López,actualizado463.1@correo.example,Barcelona,UPDATE,37,2025-02-02 08:38:00
+397,Paula Díaz,actualizado397.1@correo.example,Santiago,UPDATE,38,2025-02-02 09:23:00
+514,Isabella Ortiz,nuevo514@correo.example,Santiago,INSERT,39,2025-02-02 10:12:00
+315,Tomás Díaz,actualizado315.1@correo.example,Valencia,UPDATE,40,2025-02-02 10:40:00

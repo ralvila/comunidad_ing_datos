@@ -1,0 +1,6 @@
+# Archivos que generan los notebooks al ejecutarse en local
+spark-warehouse/
+metastore_db/
+derby.log
+_tmp.ipynb
+__pycache__/

@@ -1,0 +1,21 @@
+id_tienda,nombre,ciudad,codigo_pais,fecha_apertura,metros_cuadrados
+1,TiendaDatos Bogotá 1,Bogotá,CO,2018-09-01,400
+2,TiendaDatos Medellín 2,Medellín,CO,2020-10-26,120
+3,TiendaDatos Cali 3,Cali,CO,2022-12-16,250
+4,TiendaDatos Cali 4,Cali,CO,2023-01-07,650
+5,TiendaDatos Ciudad de México 5,Ciudad de México,MX,2022-05-24,650
+6,TiendaDatos Guadalajara 6,Guadalajara,MX,2022-03-19,650
+7,TiendaDatos Guadalajara 7,Guadalajara,MX,2019-05-07,120
+8,TiendaDatos Monterrey 8,Monterrey,MX,2021-06-11,120
+9,TiendaDatos Buenos Aires 9,Buenos Aires,AR,2018-08-15,400
+10,TiendaDatos Buenos Aires 10,Buenos Aires,AR,2022-07-31,120
+11,TiendaDatos Córdoba 11,Córdoba,AR,2020-07-09,120
+12,TiendaDatos Santiago 12,Santiago,CL,2022-07-27,650
+13,TiendaDatos Santiago 13,Santiago,CL,2021-10-23,400
+14,TiendaDatos Valparaíso 14,Valparaíso,CL,2019-03-07,650
+15,TiendaDatos Lima 15,Lima,PE,2019-05-31,400
+16,TiendaDatos Lima 16,Lima,PE,2023-03-19,400
+17,TiendaDatos Arequipa 17,Arequipa,PE,2022-07-07,650
+18,TiendaDatos Madrid 18,Madrid,ES,2022-03-08,120
+19,TiendaDatos Madrid 19,Madrid,ES,2022-01-20,400
+20,TiendaDatos Barcelona 20,Barcelona,ES,2018-07-03,400

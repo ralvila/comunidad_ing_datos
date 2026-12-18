@@ -1,0 +1,5 @@
+TIENDADATOS S.A.S.
+Factura N.º F-00003
+Pedido: 100111
+Total: 97.51 USD
+Gracias por su compra.
