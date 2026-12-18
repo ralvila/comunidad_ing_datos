@@ -1,0 +1,173 @@
+"""Casos hipotéticos por bloque: situaciones de producción para decidir cuándo aplicar una herramienta y cuándo no.
+
+CASOS[n][clave] = (título, [(situación, "si" | "no" | "depende", por qué), ...]). Los notebooks los insertan en la
+sección correspondiente (plantilla.casos) y la guía PDF los reúne en una tabla (casos_pdf).
+"""
+
+CASOS = {
+    1: {
+        "multiplex": ("¿bronce multiplex o singleplex?", [
+            ("Recibes 250 temas de Kafka de un mismo dominio (eventos de la app) y quieres operar pocos streams.",
+             "si", "Multiplex: un stream de ingesta y una tabla bronce; luego un stream por tema (o por grupo de "
+                   "temas) hacia plata."),
+            ("Cada noche llegan 3 CSV de 3 sistemas distintos (ERP, CRM y nómina), con esquemas fijos y dueños "
+             "distintos.", "no", "Singleplex: pocas fuentes, esquemas propios y equipos distintos. Juntarlos en una "
+                                 "tabla multiplex no ahorra nada y complica los permisos."),
+            ("Un tema de Kafka mueve 50 000 eventos por segundo y los demás 10 por minuto.", "depende",
+             "Puedes usar multiplex para los temas pequeños y darle al tema enorme su propio stream y su propia "
+             "tabla bronce, para que no frene ni encarezca a los demás."),
+            ("El equipo de seguridad exige que solo ciertos analistas vean los eventos de pagos.", "depende",
+             "En un multiplex todos los temas están en la misma tabla. O separas pagos en su propia tabla bronce, o "
+             "nadie salvo el pipeline lee el bronce y los permisos se dan en plata."),
+        ]),
+        "kafka": ("¿leer directo del bus de mensajes?", [
+            ("Necesitas reprocesar 6 meses de eventos y Kafka retiene 7 días.", "no",
+             "Kafka ya no tiene esos datos: por eso existe el bronce en Delta. Reprocesa desde el bronce."),
+            ("Un stream con checkpoint debe volver a leer el tema desde el principio, así que cambias "
+             "startingOffsets a 'earliest'.", "no", "El checkpoint manda: startingOffsets solo cuenta en el primer "
+                                                    "arranque. Hace falta un checkpoint nuevo (y que Kafka aún "
+                                                    "retenga los mensajes)."),
+            ("Un tablero operativo necesita ver pedidos con menos de 1 segundo de retraso.", "si",
+             "Leer el bus en streaming continuo (o con real-time mode) tiene sentido. Igual conviene guardar el bronce."),
+            ("Pones el usuario y la contraseña de Kafka en la opción kafka.sasl.jaas.config, escritos en el "
+             "notebook.", "no", "Las credenciales van en un secret scope y se leen con dbutils.secrets.get."),
+        ]),
+        "autoloader": ("¿qué opción de Auto Loader?", [
+            ("Los productores añaden columnas cada semana y el negocio quiere verlas en la tabla sin intervención.",
+             "si", "Usa schemaEvolutionMode = addNewColumns, y que el job tenga reintentos: el stream falla una vez "
+                   "por cambio y sigue al reiniciar."),
+            ("Un contrato de datos prohíbe cambios de esquema sin aprobación.", "no",
+             "addNewColumns no sirve aquí. Usa failOnNewColumns, para que el stream se detenga y alguien revise, o "
+             "rescue, si no quieres que se detenga pero tampoco perder datos."),
+            ("El directorio de origen tiene 40 millones de archivos y cada micro-lote tarda minutos solo en listar.",
+             "si", "Activa los eventos de archivos (useManagedFileEvents o useNotifications) y deja "
+                   "backfillInterval como respaldo."),
+            ("Solo llegan 10 archivos al día y el job corre una vez cada noche.", "no",
+             "Configurar notificaciones aquí no compensa. El listado por defecto basta."),
+            ("Un campo numérico llega a veces como texto ('N/D') y no quieres que el stream falle.", "si",
+             "Ese valor va a _rescued_data; después en plata decides si lo corriges o lo mandas a cuarentena."),
+        ]),
+        "formatos": ("¿qué formato o lector?", [
+            ("Hay que guardar 2 millones de PDF de facturas para extraer texto después con IA.", "si",
+             "Usa binaryFile con pathGlobFilter='*.pdf'. La columna content trae los bytes de cada archivo."),
+            ("Un socio publica una tabla Iceberg en su catálogo y tú la quieres consultar desde Databricks.",
+             "depende", "Si llega por un catálogo foráneo, Lakehouse Federation o un share, la lees como tabla de "
+                        "UC. No hace falta convertirla a Delta."),
+            ("Recibes CSV sin cabecera ni esquema documentado y los cargas sin esquema.", "no",
+             "Todas las columnas serían texto y con nombres _c0, _c1... Define el esquema o usa schemaHints."),
+        ]),
+    },
+    2: {
+        "triggers": ("¿qué trigger?", [
+            ("Un job cada hora debe procesar todo lo nuevo de Kafka y apagar el cómputo al terminar.", "si",
+             "Usa availableNow: procesa lo pendiente, respeta maxOffsetsPerTrigger y se detiene."),
+            ("Detección de fraude con tarjetas: hay que responder en menos de 100 ms.", "no",
+             "availableNow no sirve aquí. Necesitas un stream siempre encendido, con real-time mode o un "
+             "processingTime muy corto, en cómputo clásico."),
+            ("Quieres usar trigger(processingTime='10 seconds') en un notebook serverless.", "no",
+             "Serverless solo admite availableNow y once. Usa un job serverless con availableNow programado, o "
+             "cómputo clásico."),
+        ]),
+        "modos": ("¿qué modo de salida?", [
+            ("Conteo de visitas por hora para un informe diario; cada hora solo debe escribirse una vez y no cambiar.",
+             "si", "Usa append con watermark: cada ventana se escribe una vez, cuando se cierra."),
+            ("Un tablero debe mostrar el total acumulado por cliente al instante, aunque cambie en cada lote.",
+             "si", "Usa update con foreachBatch y MERGE: solo se escriben los clientes que cambiaron."),
+            ("Agregación por id_cliente (10 millones de clientes) en modo complete.", "no",
+             "Reescribiría 10 millones de filas en cada lote y el estado nunca se limpia. Usa update con MERGE."),
+        ]),
+        "watermark": ("¿cuánto watermark?", [
+            ("Los sensores pueden enviar datos con hasta 2 horas de retraso y el negocio no acepta perderlos.",
+             "si", "Un watermark de al menos 2 horas. A cambio, el estado es más grande y los resultados en append "
+                   "tardan 2 horas en salir."),
+            ("Pones un watermark de 7 días \"por si acaso\" en una agregación por minuto con millones de claves.",
+             "no", "El estado guardaría 7 días de ventanas. Mide el retraso real (p99) y ajusta el watermark a eso."),
+            ("Llegan eventos de hace 3 días que deben corregir los totales.", "depende",
+             "Un watermark no es la herramienta: descartaría esos eventos. Recalcula esos días por lotes, o usa un "
+             "MERGE posterior sobre la tabla de agregados."),
+        ]),
+        "foreachbatch": ("¿foreachBatch?", [
+            ("Cada micro-lote debe aplicar un MERGE (upsert) en una tabla Delta.", "si",
+             "Es el caso típico de foreachBatch."),
+            ("Solo hay que añadir filas a una tabla Delta, sin lógica especial.", "no",
+             "toTable() o writeStream.format('delta') ya es idempotente y más simple."),
+            ("El lote debe escribirse en una tabla Delta y además en una base PostgreSQL vía JDBC.", "si",
+             "foreachBatch permite escribir en varios destinos. Haz idempotente cada escritura (txnVersion en Delta, "
+             "upsert en PostgreSQL)."),
+        ]),
+        "joins": ("¿qué tipo de join en streaming?", [
+            ("Enriquecer cada pedido con el nombre del producto de una tabla de productos que cambia pocas veces.",
+             "si", "Usa un join stream-static: sin estado y siempre con la última versión de la tabla Delta."),
+            ("Unir clics de anuncios con compras ocurridas hasta 1 hora después, ambos en streaming.", "si",
+             "Usa un join stream-stream con watermark en ambos lados y la condición de tiempo 'compra BETWEEN clic "
+             "AND clic + 1 hora'."),
+            ("Un pedido puede llegar antes que el alta de su cliente en la dimensión y debe salir enriquecido igual.",
+             "no", "Un join stream-static interno no basta: ese pedido se pierde. Usa stream-stream con espera, o "
+                   "carga los pedidos sin enriquecer y completa después con un MERGE."),
+        ]),
+        "estado": ("¿transformWithState?", [
+            ("Avisar si un cliente abandona el carrito: añadió productos y pasan 30 minutos sin compra.", "si",
+             "Necesitas estado por cliente y un temporizador. Es justo para lo que sirve transformWithState."),
+            ("Contar eventos por ventana de 5 minutos.", "no",
+             "Basta una agregación con window() y watermark. El estado personalizado añade código sin necesidad."),
+        ]),
+    },
+    3: {
+        "restricciones": ("¿restricción de Delta?", [
+            ("La columna id_pedido nunca puede ser nula: si lo es, el pipeline tiene un error grave.", "si",
+             "Usa NOT NULL: falla en voz alta ante algo que nunca debería pasar."),
+            ("El 2 % de los pedidos llega con cantidad 0 y el negocio quiere revisarlos sin detener la carga.", "no",
+             "Un CHECK no sirve aquí: detendría el stream en cada lote malo. Usa cuarentena o expectations con "
+             "DROP ROW."),
+            ("Declaras PRIMARY KEY (id_cliente) en Unity Catalog para evitar duplicados.", "no",
+             "Las claves primarias de UC son informativas y no se hacen cumplir. Deduplica con MERGE."),
+        ]),
+        "cuarentena": ("¿cuarentena?", [
+            ("Hay que poder explicar a auditoría por qué se rechazó cada registro.", "si",
+             "Guarda la cuarentena con los motivos, el lote y la hora."),
+            ("Un registro malo invalida todo el archivo (p. ej. un fichero de nómina que debe cuadrar).", "no",
+             "Aquí no se separan filas: se rechaza el lote entero. Valida antes y falla toda la carga."),
+        ]),
+        "dedup": ("¿cómo deduplicar?", [
+            ("Los reenvíos del productor llegan minutos después del original, con la misma clave pero distinta hora "
+             "de envío.", "si", "Usa dropDuplicatesWithinWatermark(['id']) con un watermark algo mayor que el "
+                                "retraso típico de los reenvíos."),
+            ("Un sistema puede reenviar un pedido semanas después.", "no",
+             "El watermark no alcanza para eso. Usa un insert-only merge contra la tabla destino, que mira todo el "
+             "histórico."),
+            ("Usas dropDuplicates(['id']) sin watermark en un stream que corre 24/7.", "no",
+             "El estado crece sin límite hasta que el stream falla o se vuelve lentísimo."),
+            ("En un lote batch quieres quedarte con la versión más reciente de cada cliente.", "si",
+             "Usa row_number() OVER (PARTITION BY id ORDER BY ts DESC) = 1, o QUALIFY en Databricks SQL."),
+        ]),
+        "normalizar": ("¿try_cast o cast?", [
+            ("Un campo debería ser numérico pero a veces llega 'N/A', y esas filas deben ir a cuarentena.", "si",
+             "Usa try_cast: devuelve NULL y una regla lo detecta."),
+            ("Un campo debe ser siempre numérico y, si no lo es, el job debe fallar porque indica un error de "
+             "origen.", "no", "try_cast no sirve aquí. Usa CAST con ANSI activo: falla y avisa."),
+        ]),
+    },
+}
+
+
+def casos_pdf(n):
+    """Filas (tema, situación, ¿aplica?, por qué) de todos los casos de un bloque, para la guía PDF."""
+    simb = {"si": "Sí", "no": "No", "depende": "Depende"}
+    filas = []
+    for titulo, lista in CASOS.get(n, {}).values():
+        for situacion, veredicto, porque in lista:
+            tema = "¿" + titulo[1].upper() + titulo[2:] if titulo.startswith("¿") else titulo[0].upper() + titulo[1:]
+            filas.append([tema, situacion, f"<b>{simb[veredicto]}</b>", porque])
+    return filas
+
+
+def seccion_casos_pdf(n, numero):
+    """Elementos de la guía PDF: sección con la tabla de casos hipotéticos del bloque."""
+    from reportlab.lib.units import cm
+    from reportlab.platypus import CondPageBreak
+
+    from pdf_estilos import P, tabla
+    el = [CondPageBreak(9 * cm), P(f"{numero}. Casos hipotéticos: cuándo aplicar y cuándo no", "h1"),
+          P("Situaciones de producción como las del examen. Tapa las dos últimas columnas, decide y luego compara.")]
+    el += tabla(["Tema", "Situación", "¿Aplica?", "Por qué"], casos_pdf(n), anchos=[1.1, 2.7, 0.8, 3.0])
+    return el

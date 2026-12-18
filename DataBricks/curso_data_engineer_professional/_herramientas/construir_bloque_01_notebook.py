@@ -3,7 +3,7 @@ from bloques import notebook_teoria
 from codigo_bloques import PREP_B01
 from comun import DBX, refs, sup
 from nb import Notebook
-from plantilla import cabecera, cierre, configuracion, resuelto
+from plantilla import cabecera, casos, cierre, configuracion, resuelto
 
 N = 1
 nb = Notebook()
@@ -83,6 +83,8 @@ marca de tiempo; después, **un stream por tema** lee el bronce, filtra `topic =
 > verdad reprocesable**.
 """ + refs([(2, "Medallion architecture", DBX + "lakehouse/medallion")]))
 
+casos(nb, N, "multiplex")
+
 # 4
 nb.md(f"""
 ## 4. Buses de mensajes
@@ -131,6 +133,8 @@ print(sorted(os.listdir(RUTA_KAFKA)))
 spark.read.schema(ESQUEMA_KAFKA).json(RUTA_KAFKA).groupBy("topic").count().orderBy("topic").show()
 spark.read.schema(ESQUEMA_KAFKA).json(RUTA_KAFKA).select("topic", "key", "value").show(3, truncate=70)
 ''')
+
+casos(nb, N, "kafka")
 
 # 5
 nb.md(f"""
@@ -245,7 +249,7 @@ if EN_DATABRICKS:
     try:
         ingestar_devoluciones("addNewColumns")       # 1.ª vez: falla al ver la columna nueva y guarda el esquema
     except Exception as e:
-        print("Fallo esperado:", str(e).splitlines()[0][:150])
+        print("Fallo esperado:", error_corto(e))
     ingestar_devoluciones("addNewColumns")           # 2.ª vez (el "reintento"): continúa con el esquema nuevo
     spark.table(DEVOL).orderBy("id_devolucion").show(truncate=False)
 else:
@@ -261,6 +265,8 @@ archivos eso se vuelve lento y caro. Con **eventos de archivos** (`cloudFiles.us
 una *external location* con eventos activados, o el modo clásico `cloudFiles.useNotifications`) el almacenamiento
 avisa de cada archivo nuevo y Auto Loader no necesita listar.
 """)
+
+casos(nb, N, "autoloader")
 
 # 7
 nb.md(f"""
@@ -310,6 +316,8 @@ nb.md("""
 En CSV, sin `inferSchema` (o sin esquema explícito) todas las columnas son **texto**. En producción conviene dar el
 esquema o usar *schema hints*.
 """)
+
+casos(nb, N, "formatos")
 
 # 8
 nb.md(f"""

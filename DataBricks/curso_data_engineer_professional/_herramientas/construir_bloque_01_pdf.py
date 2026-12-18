@@ -6,6 +6,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import CondPageBreak
 
 from bloques import carpeta
+from casos import seccion_casos_pdf
 from comun import DBX
 from figuras_bloque_01 import generar_todas
 from pdf_estilos import P, caja, codigo, construir, figura, lista, nota_link as L, portada, tabla
@@ -130,8 +131,9 @@ el.append(caja("mal", "Kafka como histórico · limpiar durante la ingesta · co
 el.append(caja("examen", "Multiplex → un stream por tema. Kafka → CAST(value AS STRING). availableNow → incremental "
                          "e idempotente. binaryFile → content binario."))
 
+el += seccion_casos_pdf(1, 8)
 el.append(SALTO())
-el.append(P("8. Glosario español-inglés", "h1"))
+el.append(P("9. Glosario español-inglés", "h1"))
 el += tabla(["Español", "Inglés", "Definición breve"], [
     ["Bus de mensajes", "Message bus", "Sistema que transporta eventos (Kafka, Kinesis)"],
     ["Tema", "Topic", "Canal de eventos de un mismo tipo"],
@@ -140,7 +142,7 @@ el += tabla(["Español", "Inglés", "Definición breve"], [
     ["Datos rescatados", "Rescued data", "Valores que no encajan en el esquema"],
     ["Evolución del esquema", "Schema evolution", "Adaptarse a columnas nuevas"],
 ], anchos=[1.8, 1.7, 2.5])
-el.append(P("9. Bibliografía y recursos", "h1"))
+el.append(P("10. Bibliografía y recursos", "h1"))
 el += lista([
     "Databricks. <i>Auto Loader</i>. " + LK("docs.databricks.com", DBX + "ingestion/cloud-object-storage/auto-loader/"),
     "Databricks. <i>Stream processing with Apache Kafka</i>. " + LK("docs.databricks.com", DBX + "connect/streaming/kafka"),

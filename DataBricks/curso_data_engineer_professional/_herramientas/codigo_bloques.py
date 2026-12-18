@@ -52,7 +52,7 @@ def llegar_lote(lote, n=200, corruptos=False):
                 e["value"] = e["value"][:14]          # JSON cortado: '{"id_pedido": ...'
     lineas = [json.dumps(e, ensure_ascii=False) for e in eventos]
     ruta = f"{RUTA_KAFKA}/lote_{lote:03d}.json"
-    escribir_texto(ruta, "\n".join(lineas) + "\n")
+    escribir_texto(ruta, "\n".join(lineas) + "\n", orden=lote)
     return ruta
 
 
@@ -66,7 +66,7 @@ def llegar_devoluciones(lote):
         if lote == 2 and i == 0:
             d["monto"] = "diez"                       # tipo incorrecto: irá a _rescued_data con Auto Loader
         filas.append(json.dumps(d, ensure_ascii=False))
-    escribir_texto(f"{RUTA_DEVOLUCIONES}/dev_{lote:03d}.json", "\n".join(filas) + "\n")
+    escribir_texto(f"{RUTA_DEVOLUCIONES}/dev_{lote:03d}.json", "\n".join(filas) + "\n", orden=lote)
 
 
 def leer_stream(ruta, formato, esquema=None, ubicacion_esquema=None, **opciones):
@@ -137,8 +137,8 @@ def llegar_lote(lote, tardios=0):
     for k in range(tardios):
         visitas.append({"id_visita": lote * 100 + 50 + k, "id_cliente": 1, "pagina": "inicio",
                         "ts_visita": _fmt(base - timedelta(minutes=40) + timedelta(seconds=k))})
-    escribir_texto(f"{RUTA_VISITAS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in visitas) + "\n")
-    escribir_texto(f"{RUTA_PEDIDOS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in pedidos) + "\n")
+    escribir_texto(f"{RUTA_VISITAS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in visitas) + "\n", lote)
+    escribir_texto(f"{RUTA_PEDIDOS}/lote_{lote:03d}.json", "\n".join(json.dumps(x) for x in pedidos) + "\n", lote)
 
 
 def stream_de(ruta, esquema):
@@ -153,4 +153,59 @@ def reiniciar_bloque():
 
 reiniciar_bloque()
 print("✅ Preparación lista: llegar_lote(lote, tardios=0), stream_de(ruta, esquema), reiniciar_bloque()")
+'''
+
+# ════════════════════════════════════════ Bloque 3 ════════════════════════════════════════
+PREP_B03 = r'''
+# 🧰 Preparación del Bloque 3: pedidos "crudos" con duplicados, nulos, valores inválidos y formatos mezclados
+import json
+from datetime import datetime, timedelta
+
+from pyspark.sql import functions as F
+
+RUTA_CRUDOS = f"{RUTA_LANDING}/{PREFIJO}/pedidos"
+RUTA_CHK = f"{RUTA_CHECKPOINTS}/{PREFIJO}"
+ESQ_CRUDO = ("id_pedido BIGINT, id_cliente INT, email STRING, cantidad INT, precio DOUBLE, "
+             "fecha_pedido STRING, ts_evento TIMESTAMP")
+INICIO = datetime(2026, 4, 1, 8, 0, 0)
+
+
+def _pedido(i):
+    t = INICIO + timedelta(minutes=2 * i)
+    return {
+        "id_pedido": i,
+        "id_cliente": None if i % 17 == 0 else i % 40 + 1,
+        "email": f"  Cliente{i % 40 + 1}@Correo.COM " if i % 3 == 0 else f"cliente{i % 40 + 1}@correo.com",
+        "cantidad": 0 if i % 13 == 0 else i % 5 + 1,
+        "precio": None if i % 19 == 0 else round(5 + (i * 37 % 200) / 2, 2),
+        "fecha_pedido": t.strftime("%d/%m/%Y %H:%M") if i % 2 else t.strftime("%Y-%m-%d %H:%M:%S"),
+        "ts_evento": t.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
+
+def llegar_lote(lote):
+    """Lote `lote`: pedidos 25*lote .. 25*lote+29. Los 5 últimos se reenvían en el lote siguiente (reintentos del
+    productor) y los 2 primeros vienen repetidos dentro del mismo archivo."""
+    ids = list(range(25 * lote, 25 * lote + 30))
+    filas = [_pedido(i) for i in ids] + [_pedido(i) for i in ids[:2]]
+    escribir_texto(f"{RUTA_CRUDOS}/lote_{lote:03d}.json", "\n".join(json.dumps(f) for f in filas) + "\n", lote)
+
+
+def stream_crudos():
+    """Pedidos crudos en streaming, un archivo por micro-lote."""
+    return spark.readStream.schema(ESQ_CRUDO).option("maxFilesPerTrigger", 1).json(RUTA_CRUDOS)
+
+
+def crudos():
+    """Los mismos pedidos crudos, en batch."""
+    return spark.read.schema(ESQ_CRUDO).json(RUTA_CRUDOS)
+
+
+def reiniciar_bloque():
+    borrar_ruta(f"{RUTA_LANDING}/{PREFIJO}")
+    borrar_ruta(RUTA_CHK)
+
+
+reiniciar_bloque()
+print("✅ Preparación lista: llegar_lote(lote), stream_crudos(), crudos(), ESQ_CRUDO, reiniciar_bloque()")
 '''

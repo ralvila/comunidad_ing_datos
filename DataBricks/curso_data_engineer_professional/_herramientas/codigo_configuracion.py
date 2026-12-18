@@ -33,9 +33,13 @@ else:
     import tempfile
     from pyspark.sql import SparkSession
 
+    # El catálogo local vive en memoria: al empezar una sesión nueva, las carpetas de tablas anteriores son basura
+    _almacen = Path(tempfile.gettempdir()) / "curso_dep_warehouse"
+    if SparkSession.getActiveSession() is None:
+        shutil.rmtree(_almacen, ignore_errors=True)
     _constructor = (SparkSession.builder.appName("curso-dep-local").master("local[*]")
                     .config("spark.sql.shuffle.partitions", "8")
-                    .config("spark.sql.warehouse.dir", str(Path(tempfile.gettempdir()) / "curso_dep_warehouse"))
+                    .config("spark.sql.warehouse.dir", str(_almacen))
                     .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
                     .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
                     .config("spark.sql.sources.default", "delta")   # como en Databricks
@@ -68,10 +72,24 @@ def borrar_ruta(ruta):
     shutil.rmtree(ruta, ignore_errors=True)
 
 
-def escribir_texto(ruta, texto):
-    """Escribe un archivo de texto (crea las carpetas que falten)."""
+def escribir_texto(ruta, texto, orden=None):
+    """Escribe un archivo de texto (crea las carpetas que falten). Con `orden`, fija su hora de modificación
+    (base + orden minutos) para que las fuentes de streaming lo procesen siempre en ese orden."""
     Path(ruta).parent.mkdir(parents=True, exist_ok=True)
     Path(ruta).write_text(texto, encoding="utf-8")
+    if orden is not None:
+        try:
+            os.utime(ruta, (1_767_225_600 + 60 * orden, 1_767_225_600 + 60 * orden))
+        except OSError:
+            pass
+
+
+def error_corto(e):
+    """Resumen de una excepción: su clase de error de Spark/Delta (p. ej. DELTA_NOT_NULL_CONSTRAINT_VIOLATED)."""
+    import re
+    texto = str(e)
+    clases = re.findall(r"\[([A-Z][A-Z0-9_.]+)\]", texto)
+    return clases[-1] if clases else texto.strip().splitlines()[0][:150]
 
 
 print(f"✅ Entorno listo | Databricks: {EN_DATABRICKS} | Spark {spark.version}")

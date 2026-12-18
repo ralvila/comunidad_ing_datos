@@ -6,6 +6,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import CondPageBreak
 
 from bloques import carpeta
+from casos import seccion_casos_pdf
 from comun import DBX
 from figuras_bloque_02 import generar_todas
 from pdf_estilos import P, caja, codigo, construir, figura, lista, nota_link as L, portada, tabla
@@ -118,8 +119,9 @@ el.append(caja("mal", "complete con muchas claves · join stream-stream sin wate
 el.append(caja("examen", "append + agregación → watermark. Tardío → descartado. update → filas cambiadas. "
                          "Stream-static → última versión de la dimensión. Outer stream-stream → watermark obligatorio."))
 
+el += seccion_casos_pdf(2, 8)
 el.append(SALTO())
-el.append(P("8. Glosario español-inglés", "h1"))
+el.append(P("9. Glosario español-inglés", "h1"))
 el += tabla(["Español", "Inglés", "Definición breve"], [
     ["Marca de agua", "Watermark", "Límite de retraso tolerado"],
     ["Ventana fija", "Tumbling window", "Ventanas contiguas sin solape"],
@@ -128,7 +130,7 @@ el += tabla(["Español", "Inglés", "Definición breve"], [
     ["Modo de salida", "Output mode", "append, update o complete"],
     ["Almacén de estado", "State store", "Donde vive el estado de la consulta"],
 ], anchos=[1.8, 1.7, 2.5])
-el.append(P("9. Bibliografía y recursos", "h1"))
+el.append(P("10. Bibliografía y recursos", "h1"))
 el += lista([
     "Apache Spark. <i>Structured Streaming Programming Guide</i>. " + LK("spark.apache.org", "https://spark.apache.org/docs/latest/streaming/"),
     "Databricks. <i>Watermarks</i>. " + LK("docs.databricks.com", DBX + "structured-streaming/watermarks"),

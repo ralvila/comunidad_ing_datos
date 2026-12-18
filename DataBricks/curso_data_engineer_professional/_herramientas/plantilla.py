@@ -87,3 +87,17 @@ difícil**, con **pistas**, pero **sin soluciones**.
     nb.code(f'PREFIJO = "{prefijo}"')
     nb.code(prep)
     return CODIGO_COMPROBAR
+
+
+SIMBOLOS = {"si": "✅ Sí", "no": "❌ No", "depende": "⚠️ Depende"}
+
+
+def casos(nb, n, clave):
+    """Inserta los casos hipotéticos `casos.CASOS[n][clave]`: situación, ¿aplica? y por qué."""
+    from casos import CASOS
+    titulo, lista = CASOS[n][clave]
+    partes = [f"#### 🧪 Casos hipotéticos: {titulo}\n\nAntes de abrir la respuesta, decide tú: ¿aplica o no?"]
+    for i, (situacion, veredicto, porque) in enumerate(lista, 1):
+        partes.append(f"**Caso {i}.** {situacion}\n\n<details><summary>Respuesta</summary>\n\n"
+                      f"**{SIMBOLOS[veredicto]}.** {porque}\n\n</details>")
+    nb.md("\n\n".join(partes))

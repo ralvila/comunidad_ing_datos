@@ -3,7 +3,7 @@ from bloques import notebook_teoria
 from codigo_bloques import PREP_B02
 from comun import DBX, refs, sup
 from nb import Notebook
-from plantilla import cabecera, cierre, configuracion, resuelto
+from plantilla import cabecera, casos, cierre, configuracion, resuelto
 
 N = 2
 SS = "https://spark.apache.org/docs/latest/streaming/"
@@ -89,6 +89,8 @@ Con `maxFilesPerTrigger = 1` y tres archivos, `availableNow` hizo **tres micro-l
 tamaño) y se detuvo.
 """)
 
+casos(nb, N, "triggers")
+
 # 3
 nb.md(f"""
 ## 3. Agregaciones con estado y modos de salida
@@ -119,8 +121,10 @@ try:   # la misma agregación en modo append, sin watermark
      .option("checkpointLocation", f"{RUTA_CHK}/totales_append").trigger(availableNow=True)
      .toTable(tabla("b02_totales_append"))).awaitTermination()
 except Exception as e:
-    print("❌", type(e).__name__, "→", str(e).splitlines()[0][:140])
+    print("❌", type(e).__name__, "→", error_corto(e))
 ''')
+
+casos(nb, N, "modos")
 
 # 4
 nb.md(f"""
@@ -194,6 +198,8 @@ print("Deslizantes (10 min cada 5):", v.groupBy(F.window("ts_visita", "10 minute
  .agg(F.count("*").alias("visitas")).select("id_cliente", "s.start", "s.end", "visitas").orderBy("start").show(truncate=False))
 ''')
 
+casos(nb, N, "watermark")
+
 # 5
 nb.md(f"""
 ## 5. `foreachBatch`
@@ -242,6 +248,8 @@ nb.md("""
 > ⚠️ Dentro de `foreachBatch` usa `df.sparkSession` (no la variable global `spark`) para crear vistas temporales y
 > ejecutar SQL: la vista temporal pertenece a la sesión del DataFrame del lote.
 """)
+
+casos(nb, N, "foreachbatch")
 
 # 6
 nb.md(f"""
@@ -330,6 +338,8 @@ print("Parejas visita-pedido:", c.count(), "| pedidos con al menos una visita pr
 c.orderBy("id_pedido", "id_visita").show(5)
 ''')
 
+casos(nb, N, "joins")
+
 # 8
 nb.md(f"""
 ## 8. Estado personalizado: `transformWithState`
@@ -379,8 +389,10 @@ try:
     q.awaitTermination()
     print("Clientes avisados:", spark.table(AVISOS).count())
 except Exception as e:
-    print("transformWithState no está disponible en este cómputo:", str(e).splitlines()[0][:150])
+    print("transformWithState no está disponible en este cómputo:", error_corto(e))
 ''')
+
+casos(nb, N, "estado")
 
 # 9
 nb.md(f"""
