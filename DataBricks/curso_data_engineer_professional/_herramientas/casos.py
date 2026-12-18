@@ -320,6 +320,45 @@ CASOS = {
              "ai_extract funciona bien; si el número siempre sigue un patrón (PED-123456), una regex es mejor."),
         ]),
     },
+    8: {
+        "udf": ("¿Hace falta una UDF?", [
+            ("Quitar espacios sobrantes y pasar a minúsculas una descripción.", "no",
+             "trim, regexp_replace y lower son nativas: más rápidas y visibles para el optimizador."),
+            ("Validar un número de documento con un algoritmo de dígito de control que ya está en una librería "
+             "Python interna.", "si",
+             "No hay función nativa equivalente y reescribirlo en SQL sería frágil: Pandas UDF (o UDF con Arrow)."),
+            ("Convertir montos con una tabla de tasas que cabe en memoria.", "no",
+             "Un join (con broadcast) o un CASE es nativo y más rápido que buscar la tasa en Python."),
+            ("Puntuar filas con un modelo de scikit-learn entrenado por el equipo de ciencia de datos.", "si",
+             "Pandas UDF con iterador: el modelo se carga una vez por partición y se puntúa por lotes."),
+            ("Formatear fechas como 'dd/MM/yyyy'.", "no",
+             "date_format hace exactamente eso."),
+        ]),
+        "tipo_udf": ("¿Qué tipo de UDF?", [
+            ("Una función de Python que solo acepta un valor a la vez (una librería de parsing).", "depende",
+             "UDF escalar con useArrow=True: sigue siendo fila a fila, pero la serialización es mucho más barata."),
+            ("Una transformación vectorizable con numpy sobre una columna numérica.", "si",
+             "Pandas UDF Series → Series: procesa lotes completos con numpy."),
+            ("Hay que cargar un diccionario de 500 MB antes de transformar.", "si",
+             "Pandas UDF Iterator[Series] → Iterator[Series]: se carga una vez por partición, no por lote."),
+            ("Detectar anomalías por cliente comparando cada transacción con la media del cliente.", "depende",
+             "applyInPandas por cliente funciona; pero con avg y stddev en una ventana nativa es más rápido y no "
+             "tiene riesgo de memoria."),
+            ("applyInPandas agrupando por país, con el 90 % de las filas en un país.", "no",
+             "Todo el grupo debe caber en un ejecutor: ese grupo provocará errores de memoria. Agrupa por una clave "
+             "más fina o usa funciones nativas."),
+        ]),
+        "uc": ("¿Función en Unity Catalog?", [
+            ("Cinco equipos copian la misma fórmula de margen en sus notebooks.", "si",
+             "Una función SQL en UC con COMMENT y GRANT EXECUTE: una sola definición, gobernada y reutilizable."),
+            ("Una transformación temporal solo para explorar en tu notebook.", "no",
+             "Basta una función de Python o spark.udf.register en la sesión."),
+            ("Un tablero necesita 'ventas de un cliente entre dos fechas' con parámetros.", "si",
+             "Una función de tabla (RETURNS TABLE) actúa como una vista con parámetros."),
+            ("La lógica requiere una librería de Python que no existe en SQL.", "depende",
+             "Función de UC LANGUAGE PYTHON si el cómputo la admite; si no, Pandas UDF en el pipeline."),
+        ]),
+    },
 }
 
 

@@ -404,3 +404,50 @@ def limpiar_bloque():
 
 print("✅ Preparación lista:", CRUDOS, "(31 eventos JSON como texto, uno roto) | RESENAS_TXT | limpiar_bloque()")
 '''
+
+PREP_B08 = r'''
+# 🧰 Preparación del Bloque 8: transacciones en varias monedas y tasas de cambio
+import time
+import pandas as pd
+from pyspark.sql import functions as F
+from pyspark.sql.functions import pandas_udf, udf
+
+TX = tabla(f"{PREFIJO}_transacciones")
+TASAS = tabla(f"{PREFIJO}_tasas")
+N_TX = 200_000
+
+spark.createDataFrame([("COP", 0.00025), ("USD", 1.0), ("PEN", 0.27), ("MXN", 0.055)],
+                      "moneda STRING, a_usd DOUBLE").write.mode("overwrite").saveAsTable(TASAS)
+spark.range(1, N_TX + 1).select(
+    F.col("id").alias("id_tx"),
+    (F.col("id") % 500 + 1).cast("int").alias("id_cliente"),
+    F.element_at(F.array(F.lit("COP"), F.lit("USD"), F.lit("PEN"), F.lit("MXN")),
+                 (F.col("id") % 4 + 1).cast("int")).alias("moneda"),
+    F.round(F.when(F.col("id") % 4 == 0, F.col("id") % 997 * 4000.0)       # COP: montos grandes
+             .otherwise(F.col("id") % 997 * 1.5 + 0.5)
+             * F.when(F.col("id") % 9973 == 0, 40).otherwise(1), 2).alias("monto"),   # 20 montos atípicos
+    F.concat(F.lit("  Compra "), F.col("id") % 13, F.lit(" en TIENDA-"), F.col("id") % 7, F.lit(" ")).alias("descripcion"),
+).write.mode("overwrite").saveAsTable(TX)
+
+
+def cronometrar(nombre, df):
+    """Ejecuta df (sin traer filas) y devuelve los segundos que tardó."""
+    inicio = time.time()
+    try:
+        df.write.format("noop").mode("overwrite").save()
+    except Exception:   # si el formato noop no está disponible, forzamos el cálculo de todas las columnas
+        df.select(F.sum(F.hash(*df.columns))).collect()
+    s = time.time() - inicio
+    print(f"⏱️ {nombre}: {s:.2f} s")
+    return s
+
+
+def limpiar_bloque():
+    for t in (TX, TASAS):
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    for f in ("iva", "normalizar", "a_usd", "clientes_de"):
+        spark.sql(f"DROP FUNCTION IF EXISTS {tabla(PREFIJO + '_' + f)}")
+
+
+print("✅ Preparación lista:", TX, f"({N_TX:,} filas)", TASAS, "| cronometrar(nombre, df), limpiar_bloque()")
+'''
