@@ -286,6 +286,40 @@ CASOS = {
              "Generaría 10.000 columnas. PIVOT sirve para pocas categorías conocidas; si no, deja el formato largo."),
         ]),
     },
+    7: {
+        "variant": ("¿VARIANT, STRING o STRUCT?", [
+            ("Eventos de una app móvil cuyo equipo añade campos nuevos cada semana sin avisar.", "si",
+             "VARIANT: los campos nuevos se guardan sin tocar el esquema y los que faltan dan NULL."),
+            ("Una tabla de plata de pedidos con 12 columnas fijas consultadas en todos los tableros.", "no",
+             "Columnas tipadas (o STRUCT): forma estable, mejor compresión, estadísticas y restricciones."),
+            ("Guardar el JSON crudo como STRING y consultarlo con get_json_object en cada consulta.", "no",
+             "Cada lectura vuelve a parsear el texto. VARIANT lo guarda ya parseado en binario."),
+            ("Respuestas de una API externa que solo se archivan y casi nunca se consultan.", "depende",
+             "STRING basta si nunca se consultan; si alguna vez se exploran, VARIANT cuesta poco más y se consulta mejor."),
+            ("Un JSON de 5 campos con forma fija que llega por Kafka.", "depende",
+             "Con from_json y un esquema STRUCT es lo más eficiente. VARIANT solo si esperas que la forma cambie."),
+        ]),
+        "plata": ("¿Extraer a columnas o dejar en VARIANT?", [
+            ("El campo pais aparece en el 100 % de los eventos y filtra casi todas las consultas.", "si",
+             "Extráelo a una columna tipada: data skipping, clustering y consultas más simples."),
+            ("El campo cupon aparece en el 0,1 % de los eventos.", "no",
+             "Déjalo en la columna VARIANT de extras; extraerlo crearía una columna casi siempre nula."),
+            ("Un precio a veces llega como número y a veces como texto.", "depende",
+             "Extráelo con try_variant_get(..., 'double') y cuenta los NULL resultantes como métrica de calidad."),
+        ]),
+        "ia": ("¿Usar una función de IA?", [
+            ("Clasificar 5.000 reseñas nuevas al día en 4 temas fijos para enrutarlas.", "si",
+             "ai_classify con etiquetas claras, solo sobre las filas nuevas, resultado guardado en una tabla."),
+            ("Validar que un correo electrónico tenga el formato correcto.", "no",
+             "Una expresión regular es exacta, gratis e instantánea. La IA no aporta nada."),
+            ("Un tablero ejecuta ai_query sobre toda la tabla de reseñas en cada refresco.", "no",
+             "Paga una y otra vez por lo mismo. Enriquecer una vez (streaming table o CDF) y consultar el resultado."),
+            ("Quitar correos y teléfonos de reseñas antes de compartirlas con un proveedor.", "si",
+             "ai_mask detecta y oculta datos personales en texto libre, donde las reglas fijas fallan."),
+            ("Extraer el número de pedido de correos de clientes escritos de mil formas.", "depende",
+             "ai_extract funciona bien; si el número siempre sigue un patrón (PED-123456), una regex es mejor."),
+        ]),
+    },
 }
 
 

@@ -358,3 +358,49 @@ def limpiar_bloque():
 
 print("✅ Preparación lista:", VENTAS, "(60)", TIENDAS, "(4)", PRODUCTOS, "(6)", PRECIOS, "(9) | limpiar_bloque()")
 '''
+
+PREP_B07 = r'''
+# 🧰 Preparación del Bloque 7: eventos JSON heterogéneos y reseñas de clientes
+import json
+from pyspark.sql import functions as F
+
+CRUDOS = tabla(f"{PREFIJO}_eventos_crudos")
+RESENAS_TXT = [
+    "El envío llegó tarde y la caja estaba rota. Quiero un reembolso.",
+    "Excelente producto, funciona perfecto. Lo recomiendo.",
+    "No puedo iniciar sesión en la app desde ayer, me sale error 500.",
+    "La factura tiene un cobro doble, por favor revisen mi cuenta.",
+    "Muy buena atención, me escribieron a ana.perez@correo.com para confirmar.",
+    "Pésima calidad, se dañó en una semana. Llamen al 300 555 1234.",
+]
+
+
+def _evento(i):
+    e = {"id": i, "tipo": ["visita", "compra", "reseña"][i % 3], "ts": f"2026-04-01T10:{i:02d}:00",
+         "usuario": {"id": 100 + i % 7, "pais": ["CO", "PE", "MX"][(i // 2) % 3]}}
+    if i % 4 != 0:
+        e["dispositivo"] = {"so": ["android", "ios", "web"][i % 3], "version": f"{i % 5}.0"}
+    if e["tipo"] == "compra":
+        e["items"] = [{"sku": f"P{(i + k) % 5}", "precio": 10.0 + 5 * ((i + k) % 5), "cantidad": 1 + k}
+                      for k in range(1 + i % 3)]
+        if i == 7:
+            e["items"][0]["precio"] = "12.5"            # un precio que llega como texto
+    if e["tipo"] == "reseña":
+        e["texto"] = RESENAS_TXT[(i // 3) % len(RESENAS_TXT)]
+        e["estrellas"] = [1, 5, 2, 2, 4, 1][(i // 3) % 6]
+    if i == 10:
+        e["cupon"] = {"codigo": "ABRIL10", "descuento": 0.1}   # campo nuevo que solo trae un evento
+    return json.dumps(e, ensure_ascii=False)
+
+
+filas = [(i, _evento(i)) for i in range(1, 31)] + [(31, '{"id": 31, "tipo": "compra", "items": [')]   # JSON roto
+spark.createDataFrame(filas, "id_fila INT, json STRING").write.mode("overwrite").saveAsTable(CRUDOS)
+
+
+def limpiar_bloque():
+    for nombre in ("eventos_crudos", "eventos", "compras_items", "resenas", "eventos_plata"):
+        spark.sql(f"DROP TABLE IF EXISTS {tabla(PREFIJO + '_' + nombre)}")
+
+
+print("✅ Preparación lista:", CRUDOS, "(31 eventos JSON como texto, uno roto) | RESENAS_TXT | limpiar_bloque()")
+'''
