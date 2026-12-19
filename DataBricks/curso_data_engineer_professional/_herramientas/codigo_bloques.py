@@ -2200,3 +2200,286 @@ print("✅ Preparación lista | proyecto en", PROYECTO)
 print("   arbol(), escribir(ruta, contenido), construir_wheel(), instalar_en_libs(wheel), version_instalada(p), pip(*args)")
 print("   Requirement, SpecifierSet, Version (paquete packaging)")
 '''
+
+
+PREP_B21 = r'''
+# 🧰 Preparación del Bloque 21: un bundle (databricks.yml) y un emulador de validate / plan / deploy / run / destroy
+import copy, itertools, json, os, re, subprocess, sys
+try:
+    import yaml
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pyyaml"], check=True)
+    import yaml
+
+BUNDLE_YML = """
+bundle:
+  name: ventas
+
+variables:
+  catalogo:
+    description: Catálogo donde escribe el bundle
+    default: dev_ventas
+  correo_alertas:
+    default: datos@empresa.com
+
+artifacts:
+  paquete:
+    type: whl
+    path: .
+    build: uv build --wheel
+
+resources:
+  jobs:
+    ventas_diarias:
+      name: ventas-diarias
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"
+        timezone_id: America/Bogota
+      email_notifications:
+        on_failure: ["${var.correo_alertas}"]
+      parameters:
+        - name: catalogo
+          default: ${var.catalogo}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "4"
+            dependencies: ["../dist/*.whl"]
+      tasks:
+        - task_key: ingestar
+          notebook_task:
+            notebook_path: ../src/ingestar.ipynb
+        - task_key: transformar
+          depends_on: [{task_key: ingestar}]
+          environment_key: default
+          python_wheel_task:
+            package_name: ventas
+            entry_point: transformar
+  pipelines:
+    ventas_plata:
+      name: ventas-plata
+      catalog: ${var.catalogo}
+      schema: plata
+      serverless: true
+      libraries:
+        - glob: {include: ../src/pipeline/**}
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://dbc-ejemplo.cloud.databricks.com
+  prod:
+    mode: production
+    git:
+      branch: main
+    workspace:
+      host: https://dbc-ejemplo.cloud.databricks.com
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalogo: prod_ventas
+    run_as:
+      service_principal_name: 6f1c0e3a-0000-4b2a-9c1d-sp-ventas
+    permissions:
+      - group_name: ingenieria-datos
+        level: CAN_MANAGE
+"""
+
+USUARIO = "ana.gomez@empresa.com"
+ESTADO = {}                       # el "workspace" emulado: lo desplegado por target
+_IDS = itertools.count(1001)
+CORRIDAS = {}
+
+
+def cargar(texto=BUNDLE_YML):
+    return yaml.safe_load(texto)
+
+
+def nombre_corto(usuario):
+    return re.sub(r"[^a-zA-Z0-9]", "_", usuario.split("@")[0])
+
+
+def _fusionar(base, cambios):
+    """Los mapeos de un target se fusionan sobre los de nivel superior (las listas se reemplazan)."""
+    for k, v in cambios.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _fusionar(base[k], v)
+        else:
+            base[k] = copy.deepcopy(v)
+    return base
+
+
+def _sustituir(obj, valores):
+    if isinstance(obj, dict):
+        return {k: _sustituir(v, valores) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_sustituir(v, valores) for v in obj]
+    if isinstance(obj, str):
+        def rep(m):
+            if m.group(1) not in valores:
+                raise KeyError(f"referencia no definida: ${{{m.group(1)}}}")
+            return str(valores[m.group(1)])
+        return re.sub(r"\$\{([a-zA-Z0-9_.]+)\}", rep, obj)
+    return obj
+
+
+def validar(b, target=None):
+    """Errores de configuración que detectaría `databricks bundle validate` (versión simplificada)."""
+    errores = []
+    if not b.get("bundle", {}).get("name"):
+        errores.append("falta bundle.name")
+    targets = b.get("targets", {})
+    if target and target not in targets:
+        errores.append(f"el target '{target}' no existe")
+    if sum(1 for t in targets.values() if t.get("default")) > 1:
+        errores.append("más de un target con default: true")
+    definidas = set(b.get("variables", {}))
+    texto = json.dumps(b)
+    for v in sorted(set(re.findall(r"\$\{var\.([a-zA-Z0-9_]+)\}", texto)) - definidas):
+        errores.append(f"variable no declarada: {v}")
+    for clave, job in b.get("resources", {}).get("jobs", {}).items():
+        claves = [t.get("task_key") for t in job.get("tasks", [])]
+        if None in claves:
+            errores.append(f"jobs.{clave}: tarea sin task_key")
+        for d in {c for c in claves if claves.count(c) > 1}:
+            errores.append(f"jobs.{clave}: task_key repetido '{d}'")
+        for t in job.get("tasks", []):
+            for dep in t.get("depends_on", []):
+                if dep.get("task_key") not in claves:
+                    errores.append(f"jobs.{clave}.{t.get('task_key')}: depende de '{dep.get('task_key')}', que no existe")
+    for nombre, t in targets.items():
+        if t.get("mode") == "production" and not t.get("run_as") and not t.get("permissions"):
+            errores.append(f"targets.{nombre}: production requiere run_as (service principal) o permissions")
+    return errores
+
+
+def resolver(b, target=None, usuario=USUARIO, rama="main", variables=None, force=False):
+    """Configuración final de un target: fusión, variables (default → target → --var), sustituciones y modo."""
+    b = copy.deepcopy(b)
+    targets = b.pop("targets", {})
+    target = target or next((n for n, t in targets.items() if t.get("default")), None)
+    t = copy.deepcopy(targets[target])
+    vars_target = t.pop("variables", {})
+    _fusionar(b, t)
+    valores_var = {k: v.get("default") for k, v in b.get("variables", {}).items()}
+    valores_var.update(vars_target)
+    valores_var.update({k: os.environ[f"BUNDLE_VAR_{k}"] for k in valores_var if f"BUNDLE_VAR_{k}" in os.environ})
+    valores_var.update(variables or {})
+    faltan = [k for k, v in valores_var.items() if v is None]
+    if faltan:
+        raise ValueError(f"variables sin valor: {faltan} (usa --var o un default)")
+    valores = {f"var.{k}": v for k, v in valores_var.items()}
+    valores.update({"bundle.name": b["bundle"]["name"], "bundle.target": target,
+                    "workspace.current_user.userName": usuario,
+                    "workspace.current_user.short_name": nombre_corto(usuario)})
+    b = _sustituir(b, valores)
+    b["bundle"]["target"] = target
+    modo = b.get("mode")
+    if modo == "development":
+        prefijo = f"[dev {nombre_corto(usuario)}] "
+        for tipo in ("jobs", "pipelines"):
+            for r in b.get("resources", {}).get(tipo, {}).values():
+                r["name"] = prefijo + r["name"]
+                r.setdefault("tags", {})["dev"] = nombre_corto(usuario)
+        for j in b.get("resources", {}).get("jobs", {}).values():
+            if "schedule" in j:
+                j["schedule"].setdefault("pause_status", "PAUSED")
+            j.setdefault("max_concurrent_runs", 4)
+        for p in b.get("resources", {}).get("pipelines", {}).values():
+            p["development"] = True
+    elif modo == "production":
+        rama_target = b.get("git", {}).get("branch")
+        if rama_target and rama != rama_target and not force:
+            raise ValueError(f"la rama actual '{rama}' no coincide con git.branch '{rama_target}' (usa --force)")
+        for p in b.get("resources", {}).get("pipelines", {}).values():
+            if p.get("development"):
+                raise ValueError("en production los pipelines deben tener development: false")
+        for j in b.get("resources", {}).get("jobs", {}).values():
+            if "schedule" in j:
+                j["schedule"].setdefault("pause_status", "UNPAUSED")
+    b.setdefault("workspace", {}).setdefault(
+        "root_path", f"/Workspace/Users/{usuario}/.bundle/{b['bundle']['name']}/{target}")
+    return b
+
+
+def _recursos(b):
+    return {f"{tipo}.{clave}": r for tipo, rs in b.get("resources", {}).items() for clave, r in rs.items()}
+
+
+def plan(b, target=None, **kw):
+    """Lo que haría `bundle deploy`: crear, actualizar, borrar o nada, comparando con lo desplegado."""
+    final = resolver(b, target, **kw)
+    t = final["bundle"]["target"]
+    antes = ESTADO.get(t, {})
+    ahora = _recursos(final)
+    cambios = []
+    for k in sorted(set(antes) | set(ahora)):
+        if k not in antes:
+            cambios.append(("create", k))
+        elif k not in ahora:
+            cambios.append(("delete", k))
+        elif antes[k]["config"] != ahora[k]:
+            cambios.append(("update", k))
+        else:
+            cambios.append(("skip", k))
+    return cambios
+
+
+def desplegar(b, target=None, **kw):
+    final = resolver(b, target, **kw)
+    t = final["bundle"]["target"]
+    cambios = plan(b, target, **kw)
+    estado = ESTADO.setdefault(t, {})
+    ahora = _recursos(final)
+    for accion, k in cambios:
+        if accion == "create":
+            estado[k] = {"id": next(_IDS), "config": ahora[k]}
+        elif accion == "update":
+            estado[k]["config"] = ahora[k]
+        elif accion == "delete":
+            del estado[k]
+    return [c for c in cambios if c[0] != "skip"]
+
+
+def vincular(target, clave, id_existente, config):
+    """`bundle deployment bind`: el bundle pasa a gestionar un recurso que ya existía."""
+    ESTADO.setdefault(target, {})[clave] = {"id": id_existente, "config": config}
+
+
+def destruir(target):
+    borrados = sorted(ESTADO.pop(target, {}))
+    return borrados
+
+
+def api(metodo, ruta, cuerpo=None, target="dev"):
+    """REST API emulada sobre lo desplegado (formas de Jobs API 2.2 y Repos API 2.0)."""
+    estado = ESTADO.get(target, {})
+    jobs = {v["id"]: v for k, v in estado.items() if k.startswith("jobs.")}
+    if (metodo, ruta) == ("GET", "/api/2.2/jobs/list"):
+        return {"jobs": [{"job_id": i, "settings": {"name": v["config"]["name"]}} for i, v in sorted(jobs.items())]}
+    if (metodo, ruta) == ("POST", "/api/2.2/jobs/run-now"):
+        if cuerpo["job_id"] not in jobs:
+            return {"error_code": "RESOURCE_DOES_NOT_EXIST", "message": f"Job {cuerpo['job_id']} does not exist."}
+        run_id = next(_IDS) * 1000
+        CORRIDAS[run_id] = {"run_id": run_id, "job_id": cuerpo["job_id"],
+                            "job_parameters": cuerpo.get("job_parameters", {}),
+                            "state": {"life_cycle_state": "TERMINATED", "result_state": "SUCCESS"}}
+        return {"run_id": run_id}
+    if (metodo, ruta) == ("GET", "/api/2.2/jobs/runs/get"):
+        return CORRIDAS.get(cuerpo["run_id"], {"error_code": "RESOURCE_DOES_NOT_EXIST"})
+    m = re.fullmatch(r"/api/2.0/repos/(\d+)", ruta)
+    if metodo == "PATCH" and m:
+        return {"id": int(m.group(1)), "branch": cuerpo["branch"], "head_commit_id": "a1b2c3d"}
+    return {"error_code": "ENDPOINT_NOT_FOUND", "message": f"{metodo} {ruta}"}
+
+
+def borrar_todo():
+    ESTADO.clear()
+    CORRIDAS.clear()
+
+
+borrar_todo()
+print("✅ Preparación lista | BUNDLE_YML, cargar(), validar(b), resolver(b, target), plan(b, target),")
+print("   desplegar(b, target), vincular(...), destruir(target), api(metodo, ruta, cuerpo), ESTADO")
+'''

@@ -865,6 +865,49 @@ CASOS = {
              "variantes por plataforma."),
         ]),
     },
+    21: {
+        "herramienta": ("¿bundle, CLI, REST API o interfaz?", [
+            ("Desplegar dos jobs y un pipeline en dev, staging y prod con la misma definición.", "si",
+             "Un bundle: databricks.yml con targets; la misma configuración en Git, distinta por entorno."),
+            ("Lanzar un job ya desplegado desde un orquestador externo (Airflow, otro sistema).", "si",
+             "REST API (POST /api/2.2/jobs/run-now) o el SDK; el bundle no es para disparar ejecuciones externas."),
+            ("Crear a mano en la interfaz el job de producción y editarlo allí.", "no",
+             "Sin historia en Git ni revisión: el siguiente despliegue o un error humano lo cambia. Si ya existe, "
+             "tráelo al bundle con bundle generate job y deployment bind."),
+            ("Un script de CI que despliega el bundle tras aprobar un pull request.", "si",
+             "databricks bundle validate + deploy -t prod con un service principal; la CLI es lo que ejecuta el CI."),
+            ("Probar rápido un cambio en tu notebook de desarrollo.", "depende",
+             "Puedes editarlo en tu Git folder; para probar el job completo, bundle deploy -t dev (modo development, "
+             "con prefijo y programaciones en pausa)."),
+        ]),
+        "modo": ("¿development o production?", [
+            ("Cada ingeniero despliega su copia del job para probar sin pisar a los demás.", "si",
+             "mode: development: nombres con [dev usuario], programaciones en pausa y carpeta bajo el usuario."),
+            ("El target que despliega el CI en el workspace de producción.", "si",
+             "mode: production con run_as de un service principal, git.branch: main y permisos explícitos."),
+            ("Usar mode: development en el target de producción.", "no",
+             "En development las programaciones quedan en pausa y los nombres llevan prefijo: el job de producción "
+             "no correría."),
+            ("Desplegar a prod desde una rama feature/x.", "no",
+             "Con git.branch: main el despliegue falla salvo --force; el control de la rama protege producción."),
+            ("Que el job de producción se ejecute como tu usuario personal.", "no",
+             "Si te vas de la empresa o cambian tus permisos, el job falla. run_as con un service principal."),
+        ]),
+        "cicd": ("¿qué hace el pipeline de CI/CD?", [
+            ("En cada pull request: pruebas unitarias y bundle validate.", "si",
+             "Detecta errores de código y de configuración antes de fusionar."),
+            ("Guardar el token personal de un ingeniero como secreto del CI.", "no",
+             "Usa un service principal con OAuth (o federación de identidad OIDC): sin tokens personales de larga "
+             "duración."),
+            ("Al fusionar en main: bundle deploy -t staging, pruebas de integración y luego -t prod.", "si",
+             "Promoción por entornos con la misma definición; producción solo recibe lo que pasó staging."),
+            ("Mantener un Git folder de producción actualizado a main.", "depende",
+             "Con la Repos API (PATCH /api/2.0/repos/{id} con branch) se puede, pero los bundles son la forma "
+             "recomendada de desplegar jobs y pipelines."),
+            ("Ejecutar bundle destroy al final de cada despliegue a prod.", "no",
+             "destroy borra los recursos desplegados: solo para entornos temporales (por ejemplo, uno por PR)."),
+        ]),
+    },
 }
 
 
