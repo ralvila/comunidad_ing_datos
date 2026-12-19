@@ -997,6 +997,57 @@ CASOS = {
              "Rompe lectores y streams en curso; usa la retención configurada y planifica el VACUUM."),
         ]),
     },
+    24: {
+        "modelo": ("¿cómo modelar los datos de consumo?", [
+            ("Analistas de negocio que filtran ventas por cliente, producto y fecha en un tablero.", "si",
+             "Esquema en estrella: un hecho en el centro, dimensiones desnormalizadas alrededor; joins simples y "
+             "consultas fáciles para BI y Genie."),
+            ("Guardar el costo de envío del pedido en cada línea del hecho de ventas.", "no",
+             "Mezcla granos: al sumar por línea se cuenta el envío varias veces. Ponlo en un hecho de grano pedido "
+             "(o reparte el envío entre las líneas)."),
+            ("Normalizar la dimensión producto en producto → subcategoría → categoría (copo de nieve).", "depende",
+             "Ahorra algo de espacio, pero añade joins. En el lakehouse suele preferirse la estrella; usa copo de "
+             "nieve solo si una jerarquía grande se comparte entre muchas dimensiones."),
+            ("Una sola tabla ancha (One Big Table) para un caso de uso de ciencia de datos concreto.", "si",
+             "Válido en oro para un consumo concreto; puede construirse a partir de la estrella como vista "
+             "materializada."),
+            ("Declarar el grano del hecho antes de elegir sus columnas.", "si",
+             "Es el primer paso de Kimball: 'una fila = una línea de pedido'. Todas las medidas y claves deben "
+             "respetar ese grano."),
+        ]),
+        "claves": ("¿qué claves y restricciones usar?", [
+            ("La dimensión cliente se alimenta de dos CRM con identificadores que pueden chocar.", "si",
+             "Clave sustituta (BIGINT GENERATED ALWAYS AS IDENTITY) independiente de los sistemas de origen; la "
+             "clave natural queda como atributo."),
+            ("Confiar en que la PRIMARY KEY impedirá insertar duplicados.", "no",
+             "En Databricks las PK y FK son informativas: no se validan. Comprueba la unicidad en el pipeline "
+             "(MERGE, expectations)."),
+            ("Declarar la PK con RELY en una dimensión que el pipeline garantiza única.", "si",
+             "RELY permite al optimizador reescribir consultas (por ejemplo, eliminar joins innecesarios). Si la "
+             "restricción no se cumple, los resultados pueden ser incorrectos."),
+            ("Llega una venta de un cliente que todavía no existe en la dimensión.", "si",
+             "Asígnala al miembro 'Desconocido' (sk = -1) o crea un miembro provisional; nunca la descartes en "
+             "silencio ni dejes la FK en NULL."),
+            ("Esperar que los valores IDENTITY sean consecutivos y sin huecos.", "no",
+             "Son únicos y crecientes, pero pueden tener huecos; además IDENTITY impide escrituras concurrentes "
+             "sobre la tabla."),
+        ]),
+        "consumo": ("¿vista, vista materializada o metric view?", [
+            ("Un agregado diario costoso que leen muchos tableros.", "si",
+             "Vista materializada: se precalcula y se refresca (programado, TRIGGER ON UPDATE o REFRESH), "
+             "incrementalmente cuando es posible."),
+            ("Margen % que se consulta por ciudad, por mes o por categoría según el usuario.", "si",
+             "Metric view: la medida SUM(margen)/SUM(ingresos) se reagrega correctamente al nivel que pida cada "
+             "consulta con MEASURE()."),
+            ("Promediar los porcentajes de margen ya calculados por mes y categoría para obtener el total.", "no",
+             "El promedio de ratios no es el ratio total: hay que reagregar numerador y denominador."),
+            ("Una lógica sencilla que debe reflejar siempre los datos al instante.", "depende",
+             "Una vista normal no se queda desactualizada pero calcula en cada consulta; una vista materializada "
+             "es rápida pero tan fresca como su último refresco."),
+            ("Hacer OPTIMIZE y VACUUM manuales sobre una vista materializada.", "no",
+             "No están soportados: el mantenimiento de las vistas materializadas es automático."),
+        ]),
+    },
 }
 
 

@@ -2782,3 +2782,198 @@ print("✅ Preparación lista |", T["clientes"], "(8 clientes con datos personal
 print("   hash_con_sal(col), tokenizar(df, col), detokenizar(df, col), PATRONES, enmascarar_texto(col), detectar(col)")
 print("   k_anonimato(df, cuasi), escribir_mensajes(lote), procesar_stream()")
 '''
+
+PREP_B24 = r'''
+# 🧰 Preparación del Bloque 24: pedidos crudos para construir un esquema en estrella, vistas materializadas y
+# metric views
+import re
+import yaml
+from datetime import date, timedelta
+from pyspark.sql import functions as F, Window
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("clientes_crm", "productos_erp", "pedidos_crudos", "dim_cliente",
+                                           "dim_producto", "dim_fecha", "fact_ventas", "fact_pedidos",
+                                           "oro_ventas_mes")}
+
+
+def pedidos_crudos():
+    """41 pedidos de enero y febrero de 2026 con 1 a 3 líneas; el envío es del PEDIDO y se repite en cada línea."""
+    precios = {"P01": 18000, "P02": 12000, "P03": 25000, "P04": 120000, "P05": 8000}
+    filas = []
+    for i in range(1, 42):
+        cliente = "C99" if i == 41 else f"C0{(i % 6) + 1}"          # C99 no existe (aún) en el CRM
+        fecha = date(2026, 1, 1) + timedelta(days=(i * 3) % 59)
+        for j in range(1, 2 + i % 3):
+            p = f"P0{((i + j) % 5) + 1}"
+            filas.append((i, j, fecha, cliente, p, 1 + (i * j) % 4, precios[p], 5000 + (i % 4) * 2500))
+    return spark.createDataFrame(filas, "id_pedido INT, linea INT, fecha DATE, id_cliente STRING, id_producto STRING, "
+                                        "cantidad INT, precio_unitario INT, envio_pedido INT")
+
+
+def cargar_dimension(df, tabla_dim, clave_natural, sk, desconocido=None):
+    """Emula una columna IDENTITY: añade las claves naturales nuevas con sk = máximo actual + 1, 2, 3...
+    Si la tabla no existe y se pasa `desconocido` (dict con las columnas), crea el miembro sk = -1."""
+    existe = spark.catalog.tableExists(tabla_dim)
+    if existe:
+        actual = spark.table(tabla_dim)
+        base = actual.agg(F.max(sk)).first()[0] or 0
+        df = df.join(actual.select(clave_natural), clave_natural, "left_anti")
+    else:
+        base = 0
+    nuevas = (df.withColumn(sk, (F.row_number().over(Window.orderBy(clave_natural)) + F.lit(base)).cast("bigint"))
+              .select(sk, *df.columns))
+    if not existe and desconocido is not None:
+        miembro = spark.createDataFrame([tuple([-1] + [desconocido.get(c) for c in df.columns])], nuevas.schema)
+        nuevas = miembro.unionByName(nuevas)
+    nuevas.write.mode("append").saveAsTable(tabla_dim)
+    return nuevas.count()
+
+
+def dimension_fecha(inicio, fin):
+    """Una fila por día con clave entera aaaammdd y atributos de calendario."""
+    dias = [inicio + timedelta(days=d) for d in range((fin - inicio).days + 1)]
+    return (spark.createDataFrame([(d,) for d in dias], "fecha DATE")
+            .select(F.date_format("fecha", "yyyyMMdd").cast("int").alias("sk_fecha"), "fecha",
+                    F.year("fecha").alias("anio"), F.month("fecha").alias("mes"),
+                    F.date_format("fecha", "yyyy-MM").alias("anio_mes"),
+                    F.dayofweek("fecha").alias("dia_semana"),
+                    F.dayofweek("fecha").isin(1, 7).alias("es_fin_de_semana")))
+
+
+def construir_hechos(crudos=None):
+    """fact_ventas (grano: línea de pedido) con claves sustitutas; clientes sin dimensión → sk_cliente = -1."""
+    crudos = crudos if crudos is not None else spark.table(T["pedidos_crudos"])
+    dc = spark.table(T["dim_cliente"]).select("sk_cliente", "id_cliente")
+    dp = spark.table(T["dim_producto"]).select("sk_producto", "id_producto", "costo_unitario")
+    return (crudos.join(dc, "id_cliente", "left").join(dp, "id_producto", "left")
+            .select("id_pedido", "linea",
+                    F.date_format("fecha", "yyyyMMdd").cast("int").alias("sk_fecha"),
+                    F.coalesce("sk_cliente", F.lit(-1).cast("bigint")).alias("sk_cliente"), "sk_producto",
+                    "cantidad", (F.col("cantidad") * F.col("precio_unitario")).alias("importe"),
+                    (F.col("cantidad") * F.col("costo_unitario")).alias("costo")))
+
+
+def construir_estrella():
+    """Atajo: crea (o recrea) dimensiones y hechos completos a partir de las tablas de origen."""
+    for n in ("dim_cliente", "dim_producto", "dim_fecha", "fact_ventas", "fact_pedidos"):
+        spark.sql(f"DROP TABLE IF EXISTS {T[n]}")
+    cargar_dimension(spark.table(T["clientes_crm"]), T["dim_cliente"], "id_cliente", "sk_cliente",
+                     {"id_cliente": "?", "nombre": "Desconocido", "ciudad": "Desconocida", "segmento": "Desconocido"})
+    cargar_dimension(spark.table(T["productos_erp"]), T["dim_producto"], "id_producto", "sk_producto")
+    dimension_fecha(date(2026, 1, 1), date(2026, 3, 31)).write.saveAsTable(T["dim_fecha"])
+    construir_hechos().write.saveAsTable(T["fact_ventas"])
+    (spark.table(T["pedidos_crudos"]).groupBy("id_pedido").agg(F.first("envio_pedido").alias("envio"))
+     .write.saveAsTable(T["fact_pedidos"]))
+
+
+def verificar_pk(tabla_, columnas):
+    """Las PK de Databricks son INFORMATIVAS: no se validan. Esto cuenta duplicados y nulos de la clave."""
+    df = spark.table(tabla_)
+    nulos = df.filter(" OR ".join(f"{c} IS NULL" for c in columnas)).count()
+    duplicados = df.groupBy(*columnas).count().filter("count > 1").count()
+    return {"duplicados": duplicados, "nulos": nulos}
+
+
+def verificar_fk(hecho, columna, dimension, columna_dim=None):
+    """Cuenta filas huérfanas del hecho (FK sin fila en la dimensión): Databricks tampoco lo impide."""
+    d = spark.table(dimension).select(F.col(columna_dim or columna).alias(columna))
+    return spark.table(hecho).join(d, columna, "left_anti").count()
+
+
+# --- Vistas materializadas (emuladas con CTAS + REFRESH manual) ---
+VISTAS_MAT = {}
+
+
+def crear_vista_materializada(nombre, consulta):
+    """Emula CREATE MATERIALIZED VIEW: guarda la definición y materializa el resultado."""
+    VISTAS_MAT[nombre] = {"consulta": consulta, "refrescos": 0}
+    return refrescar(nombre)
+
+
+def refrescar(nombre):
+    """Emula REFRESH MATERIALIZED VIEW (siempre completo en local; Databricks intenta hacerlo incremental)."""
+    v = VISTAS_MAT[nombre]
+    spark.sql(v["consulta"]).write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(nombre)
+    v["refrescos"] += 1
+    return spark.table(nombre).count()
+
+
+# --- Metric views (emuladas: YAML → SQL con GROUP BY) ---
+METRIC_VIEWS = {}
+AGREGADOS = re.compile(r"\b(SUM|COUNT|AVG|MIN|MAX|MEASURE|APPROX_COUNT_DISTINCT|PERCENTILE|MEDIAN|ANY_VALUE)\s*\(", re.I)
+
+
+def crear_metric_view(nombre, texto_yaml):
+    """Valida el YAML como lo haría CREATE VIEW ... WITH METRICS y lo registra. Devuelve la lista de errores."""
+    d = yaml.safe_load(texto_yaml)
+    errores = []
+    for k in ("version", "source"):
+        if k not in d:
+            errores.append(f"falta '{k}'")
+    campos = d.get("dimensions") or d.get("fields") or []
+    if not campos and not d.get("measures"):
+        errores.append("hace falta al menos una dimensión o una medida")
+    for c in campos:
+        if AGREGADOS.search(c["expr"]):
+            errores.append(f"la dimensión '{c['name']}' no puede agregar")
+    for m in d.get("measures", []):
+        if not AGREGADOS.search(m["expr"]):
+            errores.append(f"la medida '{m['name']}' debe usar una función de agregación")
+    if not errores:
+        METRIC_VIEWS[nombre] = d
+    return errores
+
+
+def sql_metricas(nombre, dimensiones=(), medidas=(), filtro=None):
+    """SQL equivalente a SELECT dims, MEASURE(m)... FROM metric_view [WHERE filtro] GROUP BY dims."""
+    d = METRIC_VIEWS[nombre]
+    campos = {c["name"]: c["expr"] for c in (d.get("dimensions") or d.get("fields") or [])}
+    med = {m["name"]: m["expr"] for m in d.get("measures", [])}
+
+    def expandir(expr):   # una medida puede usar MEASURE(otra_medida)
+        return re.sub(r"MEASURE\((\w+)\)", lambda m: "(" + expandir(med[m.group(1)]) + ")", expr)
+
+    def con_campos(expr):  # el filtro de la consulta usa nombres de dimensiones
+        for n in sorted(campos, key=len, reverse=True):
+            expr = re.sub(rf"(?<![\w.]){re.escape(n)}(?![\w(])", f"({campos[n]})", expr)
+        return expr
+
+    origen = f"{d['source']} AS source" + "".join(
+        f" LEFT JOIN {j['source']} AS {j['name']} ON {j.get('on', j.get(True))}"   # PyYAML lee on: como True
+        for j in d.get("joins", []))
+    condiciones = [c for c in (d.get("filter"), filtro and con_campos(filtro)) if c]
+    sel = [f"{campos[x]} AS `{x}`" for x in dimensiones] + [f"{expandir(med[x])} AS `{x}`" for x in medidas]
+    return ("SELECT " + ", ".join(sel) + " FROM " + origen +
+            (" WHERE " + " AND ".join(f"({c})" for c in condiciones) if condiciones else "") +
+            (" GROUP BY " + ", ".join(campos[x] for x in dimensiones) if dimensiones else ""))
+
+
+def consultar_metricas(nombre, dimensiones=(), medidas=(), filtro=None):
+    df = spark.sql(sql_metricas(nombre, dimensiones, medidas, filtro))
+    return df.orderBy(*[f"`{x}`" for x in dimensiones]) if dimensiones else df
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    VISTAS_MAT.clear()
+    METRIC_VIEWS.clear()
+
+
+borrar_todo()
+spark.createDataFrame([("C01", "Ana Torres", "Bogotá", "minorista"), ("C02", "Bruno Gil", "Medellín", "mayorista"),
+                       ("C03", "Carla Paz", "Cali", "minorista"), ("C04", "Diego Ruiz", "Bogotá", "mayorista"),
+                       ("C05", "Elena Mora", "Barranquilla", "minorista"), ("C06", "Fabio León", "Medellín", "minorista")],
+                      "id_cliente STRING, nombre STRING, ciudad STRING, segmento STRING").write.saveAsTable(T["clientes_crm"])
+spark.createDataFrame([("P01", "Café de origen", "Bebidas", 11000), ("P02", "Té verde", "Bebidas", 7000),
+                       ("P03", "Taza de cerámica", "Accesorios", 15000), ("P04", "Molino eléctrico", "Equipos", 80000),
+                       ("P05", "Filtros de papel", "Accesorios", 3000)],
+                      "id_producto STRING, nombre STRING, categoria STRING, costo_unitario INT").write.saveAsTable(T["productos_erp"])
+pedidos_crudos().write.saveAsTable(T["pedidos_crudos"])
+print("✅ Preparación lista |", T["pedidos_crudos"], "(", spark.table(T["pedidos_crudos"]).count(), "líneas de 41 pedidos )")
+print("   Orígenes: T['clientes_crm'] (6), T['productos_erp'] (5)")
+print("   cargar_dimension(df, tabla, clave_natural, sk, desconocido), dimension_fecha(inicio, fin), construir_hechos()")
+print("   construir_estrella(), verificar_pk(tabla, cols), verificar_fk(hecho, col, dim)")
+print("   crear_vista_materializada(nombre, sql), refrescar(nombre), crear_metric_view(nombre, yaml),")
+print("   sql_metricas(...), consultar_metricas(nombre, dimensiones, medidas, filtro)")
+'''
