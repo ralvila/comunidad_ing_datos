@@ -816,6 +816,55 @@ CASOS = {
              "Contar no detecta valores mal calculados: compara el contenido con assertDataFrameEqual."),
         ]),
     },
+    20: {
+        "donde_codigo": ("¿módulo en el repo, wheel o %run?", [
+            ("Funciones de limpieza que usan tres notebooks del mismo repositorio.", "si",
+             "Módulo .py en el Git folder (o en src/ del bundle) importado con import: versionado con el código y "
+             "testeable."),
+            ("Una librería interna que usan diez equipos con repos distintos.", "si",
+             "Empaquétala como wheel con versión, publícala en un repositorio privado o en un volumen de Unity "
+             "Catalog e instálala con la versión fijada."),
+            ("Reutilizar funciones con %run ./utilidades en todos los notebooks.", "depende",
+             "Funciona para notebooks sueltos, pero mete todo en el espacio global y no se puede probar ni "
+             "versionar bien; para código de producción, módulos e import."),
+            ("Copiar y pegar la misma función en cada notebook.", "no",
+             "Cada copia diverge con el tiempo; un error se corrige en un sitio y sigue en los demás."),
+            ("Guardar el wheel en la raíz de DBFS.", "no",
+             "DBFS para librerías está obsoleto (deshabilitado por defecto desde DBR 15.1): usa volúmenes o "
+             "archivos del workspace."),
+        ]),
+        "instalar": ("¿dónde instalar la dependencia?", [
+            ("Un notebook en serverless necesita una librería de PyPI.", "si",
+             "Panel Environment → Dependencies (o %pip install en el notebook). Fija la versión del entorno para "
+             "que el job sea repetible."),
+            ("Todos los notebooks de un cluster compartido necesitan la misma versión.", "si",
+             "Librería del cómputo (compute-scoped), instalada desde un volumen o PyPI con versión fijada."),
+            ("Un notebook necesita otra versión distinta de la del cluster.", "si",
+             "%pip install en el notebook: tiene más precedencia que la librería del cómputo y solo afecta a esa "
+             "sesión."),
+            ("Instalar pyspark con %pip en serverless para tener otra versión.", "no",
+             "Nunca instales pyspark ni librerías que dependan de él: rompe la sesión. Usa la versión del runtime."),
+            ("Usar un init script para instalar librerías de Python.", "depende",
+             "Funciona en clásico, pero Databricks no lo recomienda (la precedencia es impredecible) y serverless "
+             "no los admite: prefiere librerías del cómputo o del entorno."),
+        ]),
+        "conflictos": ("¿cómo resolver el conflicto?", [
+            ("Tras %pip install, el import sigue usando la versión antigua.", "si",
+             "Reinicia Python con dbutils.library.restartPython() para que se carguen los módulos nuevos."),
+            ("Dos librerías piden pandas<2 y pandas>=2.1.", "no",
+             "No hay versión que cumpla ambas: no existe solución con esas versiones. Cambia la versión de una de las "
+             "dos librerías o sepáralas en tareas con entornos distintos."),
+            ("Un job empezó a fallar sin cambios de código tras una nueva versión de una dependencia.", "si",
+             "Fija versiones (==) o un archivo de requisitos bloqueado, y fija también la versión del entorno "
+             "serverless o del runtime."),
+            ("Cambiaste tu wheel sin subir la versión y el job sigue usando el código viejo.", "si",
+             "Sube la versión (0.1.0 → 0.1.1): los entornos se guardan en caché y la misma versión no se "
+             "reinstala."),
+            ("Una librería con extensiones en C funciona en tu portátil y falla en serverless.", "depende",
+             "La arquitectura del cómputo (x86_64 o aarch64) no está garantizada: usa wheels de Python puro o "
+             "variantes por plataforma."),
+        ]),
+    },
 }
 
 

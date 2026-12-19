@@ -2067,3 +2067,136 @@ escribir("conftest.py", CONFTEST)
 print("✅ Preparación lista | proyecto en", PROYECTO)
 print("   escribir(nombre, codigo), ejecutar_pytest(*args, archivo=None), importar_transformaciones(), pedidos_crudos()")
 '''
+
+
+PREP_B20 = r'''
+# 🧰 Preparación del Bloque 20: un proyecto Python con estructura src/, su wheel y herramientas de versiones
+import importlib, importlib.metadata as md, shutil, subprocess, sys, tempfile, textwrap
+from pathlib import Path
+from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
+from packaging.version import Version
+
+RAIZ = Path(tempfile.gettempdir()) / f"{PREFIJO}_repo"
+PROYECTO = RAIZ / "mi_paquete"
+LIBS = RAIZ / "_libs"               # destino de instalación de la demo (en Databricks usarías %pip)
+
+ARCHIVOS = {
+    "pyproject.toml": """
+        [build-system]
+        requires = ["setuptools>=61"]
+        build-backend = "setuptools.build_meta"
+
+        [project]
+        name = "mi_paquete"
+        version = "0.1.0"
+        requires-python = ">=3.10"
+        dependencies = ["packaging>=21"]
+
+        [tool.setuptools.packages.find]
+        where = ["src"]
+    """,
+    "src/mi_paquete/__init__.py": """
+        from .limpieza import normalizar_email
+        __all__ = ["normalizar_email"]
+    """,
+    "src/mi_paquete/limpieza.py": """
+        def normalizar_email(texto):
+            return texto.strip().lower() if texto else None
+    """,
+    "src/mi_paquete/reportes/__init__.py": "",
+    "src/mi_paquete/reportes/resumen.py": """
+        from ..limpieza import normalizar_email      # import relativo: sube un nivel dentro del paquete
+
+
+        def dominios(emails):
+            return sorted({normalizar_email(e).split("@")[1] for e in emails if e})
+    """,
+    "tests/test_limpieza.py": """
+        from mi_paquete import normalizar_email
+
+
+        def test_normaliza():
+            assert normalizar_email(" A@X.COM ") == "a@x.com"
+    """,
+}
+
+
+def escribir(ruta, contenido, base=None):
+    destino = (base or PROYECTO) / ruta
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(textwrap.dedent(contenido).lstrip())
+    return destino
+
+
+def arbol(carpeta=None):
+    carpeta = Path(carpeta or PROYECTO)
+    for p in sorted(carpeta.rglob("*")):
+        if "__pycache__" in p.parts or ".egg-info" in str(p) or "build" in p.relative_to(carpeta).parts[:1]:
+            continue
+        print("    " * (len(p.relative_to(carpeta).parts) - 1) + ("📁 " if p.is_dir() else "📄 ") + p.name)
+
+
+def pip(*argumentos):
+    """Ejecuta pip en un subproceso y devuelve (código, salida)."""
+    r = subprocess.run([sys.executable, "-m", "pip", *argumentos], capture_output=True, text=True)
+    return r.returncode, (r.stdout + r.stderr)
+
+
+def construir_wheel(carpeta=None):
+    """Construye el wheel del proyecto en dist/ y devuelve su ruta."""
+    carpeta = Path(carpeta or PROYECTO)
+    shutil.rmtree(carpeta / "dist", ignore_errors=True)
+    codigo, salida = pip("wheel", str(carpeta), "--no-deps", "--no-build-isolation", "-w", str(carpeta / "dist"), "-q")
+    if codigo != 0:   # sin setuptools en el entorno: pip lo descarga en un entorno aislado
+        codigo, salida = pip("wheel", str(carpeta), "--no-deps", "-w", str(carpeta / "dist"), "-q")
+    if codigo != 0:
+        raise RuntimeError(salida[-800:])
+    for p in (carpeta / "build", *carpeta.glob("src/*.egg-info")):
+        shutil.rmtree(p, ignore_errors=True)
+    return next((carpeta / "dist").glob("*.whl"))
+
+
+def instalar_en_libs(wheel):
+    """Instala el wheel en una carpeta aparte y la pone en sys.path (la demo no toca el entorno del curso)."""
+    shutil.rmtree(LIBS, ignore_errors=True)
+    codigo, salida = pip("install", "--no-deps", "--target", str(LIBS), str(wheel), "-q")
+    if codigo != 0:
+        raise RuntimeError(salida[-800:])
+    if str(LIBS) not in sys.path:
+        sys.path.insert(0, str(LIBS))
+    for m in [m for m in sys.modules if m.startswith("mi_paquete")]:
+        del sys.modules[m]
+    importlib.invalidate_caches()
+    return sorted(p.name for p in LIBS.iterdir())
+
+
+def version_instalada(paquete, rutas=None):
+    """Versión de un paquete según sus metadatos (en rutas concretas si se indican)."""
+    if not rutas:
+        try:
+            return md.version(paquete)
+        except md.PackageNotFoundError:
+            return None
+    for d in md.distributions(path=[str(r) for r in rutas]):
+        if d.metadata["Name"].lower().replace("-", "_") == paquete.lower().replace("-", "_"):
+            return d.version
+    return None
+
+
+def borrar_todo():
+    shutil.rmtree(RAIZ, ignore_errors=True)
+    for r in (str(LIBS), str(PROYECTO / "src")):
+        while r in sys.path:
+            sys.path.remove(r)
+    for m in [m for m in sys.modules if m.startswith("mi_paquete")]:
+        del sys.modules[m]
+
+
+borrar_todo()
+for ruta, contenido in ARCHIVOS.items():
+    escribir(ruta, contenido)
+print("✅ Preparación lista | proyecto en", PROYECTO)
+print("   arbol(), escribir(ruta, contenido), construir_wheel(), instalar_en_libs(wheel), version_instalada(p), pip(*args)")
+print("   Requirement, SpecifierSet, Version (paquete packaging)")
+'''
