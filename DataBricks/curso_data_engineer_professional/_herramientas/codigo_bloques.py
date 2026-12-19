@@ -2483,3 +2483,194 @@ borrar_todo()
 print("✅ Preparación lista | BUNDLE_YML, cargar(), validar(b), resolver(b, target), plan(b, target),")
 print("   desplegar(b, target), vincular(...), destruir(target), api(metodo, ruta, cuerpo), ESTADO")
 '''
+
+
+PREP_B22 = r'''
+# 🧰 Preparación del Bloque 22: privilegios de Unity Catalog con herencia, governed tags y políticas ABAC emuladas
+import copy, re
+from pyspark.sql import functions as F
+
+T_CLIENTES = tabla(f"{PREFIJO}_clientes")
+
+# Usuarios y grupos de la cuenta (emulados)
+GRUPOS = {"ana@empresa.com": {"analistas_co"}, "li@empresa.com": {"analistas_us"},
+          "sofia@empresa.com": {"admins_datos"}, "bot-etl": {"sp_etl"}}
+USUARIO_ACTUAL = {"valor": "ana@empresa.com"}
+
+
+def como(usuario):
+    """Cambia el usuario con el que se evalúan permisos, políticas y la función SQL es_miembro()."""
+    USUARIO_ACTUAL["valor"] = usuario
+    grupos = frozenset(GRUPOS.get(usuario, set()))
+    # es_miembro(grupo) ≈ is_account_group_member(grupo); se vuelve a registrar con los grupos del usuario
+    spark.udf.register("es_miembro", lambda g: g in grupos, "boolean")
+    return usuario
+
+
+como("ana@empresa.com")
+
+# ── Privilegios con herencia: catálogo → esquema → tabla ─────────────────────────────
+DUENOS = {"ventas": "sofia@empresa.com", "ventas.crm": "sofia@empresa.com", "ventas.crm.clientes": "sofia@empresa.com"}
+CONCESIONES = set()          # (privilegio, objeto, principal)
+
+
+def conceder(privilegio, objeto, principal):
+    CONCESIONES.add((privilegio.upper(), objeto, principal))
+
+
+def revocar(privilegio, objeto, principal):
+    CONCESIONES.discard((privilegio.upper(), objeto, principal))
+
+
+def _ancestros(objeto):
+    partes = objeto.split(".")
+    return [".".join(partes[:i]) for i in range(1, len(partes) + 1)]
+
+
+def _principales(usuario):
+    return {usuario, *GRUPOS.get(usuario, set()), "account users"}
+
+
+def tiene(usuario, privilegio, objeto):
+    """¿Tiene el privilegio sobre el objeto, directo o heredado de un padre (o por ALL PRIVILEGES / ser dueño)?"""
+    p = _principales(usuario)
+    for a in _ancestros(objeto):
+        if DUENOS.get(a) in p:
+            return True
+        if any((x, a, q) in CONCESIONES for x in (privilegio.upper(), "ALL PRIVILEGES") for q in p):
+            return True
+    return False
+
+
+def puede_leer(usuario, tabla_uc):
+    """Para leer una tabla hacen falta USE CATALOG + USE SCHEMA + SELECT."""
+    cat, esq, _ = tabla_uc.split(".")
+    faltan = [n for n, ok in (("USE CATALOG", tiene(usuario, "USE CATALOG", cat)),
+                              ("USE SCHEMA", tiene(usuario, "USE SCHEMA", f"{cat}.{esq}")),
+                              ("SELECT", tiene(usuario, "SELECT", tabla_uc))) if not ok]
+    return (not faltan, faltan)
+
+
+# ── Governed tags y políticas ABAC ──────────────────────────────────────────────────
+TAGS = {"ventas": {}, "ventas.crm": {"dominio": "clientes"}, "ventas.crm.clientes": {"sensibilidad": "alta"}}
+TAGS_COLUMNA = {"ventas.crm.clientes": {"email": {"pii": "email"}, "telefono": {"pii": "telefono"},
+                                         "region": {"geo_region": ""}}}
+FUNCIONES = {   # nombre → (parámetros, expresión SQL)  ≈ CREATE FUNCTION ... RETURN ...
+    "enmascarar_email": (["e"], "concat('***', substring(e, instr(e, '@')))"),
+    "ultimos": (["t", "n"], "concat('***', right(t, n))"),
+    "solo_region": (["r", "reg"], "r = reg"),
+}
+POLITICAS = []
+
+
+def crear_politica(nombre, en, tipo, funcion, para, excepto=(), cuando=None, columnas=None, sobre=None, usando=()):
+    """≈ CREATE POLICY nombre ON <en> {ROW FILTER|COLUMN MASK} funcion TO para EXCEPT excepto FOR TABLES
+         WHEN cuando MATCH COLUMNS columnas [ON COLUMN sobre] USING COLUMNS usando"""
+    POLITICAS[:] = [p for p in POLITICAS if not (p["nombre"] == nombre and p["en"] == en)]
+    POLITICAS.append(dict(nombre=nombre, en=en, tipo=tipo, funcion=funcion, para=set(para), excepto=set(excepto),
+                          cuando=cuando, columnas=columnas or {}, sobre=sobre, usando=list(usando)))
+
+
+def _tags_heredados(objeto):
+    t = {}
+    for a in _ancestros(objeto):
+        t.update(TAGS.get(a, {}))
+    return t
+
+
+def _cumple(cond, tags):
+    """has_tag('k') / has_tag_value('k', 'v') combinados con AND / OR."""
+    if not cond:
+        return True
+    expr = re.sub(r"has_tag_value\('([^']+)',\s*'([^']*)'\)", lambda m: str(tags.get(m.group(1)) == m.group(2)), cond)
+    expr = re.sub(r"has_tag\('([^']+)'\)", lambda m: str(m.group(1) in tags), expr)
+    return eval(expr.replace("AND", "and").replace("OR", "or").replace("NOT", "not"))
+
+
+def politicas_efectivas(usuario, tabla_uc):
+    """Las políticas que aplican a este usuario en esta tabla (≈ SHOW EFFECTIVE POLICIES)."""
+    p = _principales(usuario)
+    tags_t = _tags_heredados(tabla_uc)
+    res = []
+    for pol in POLITICAS:
+        if pol["en"] not in _ancestros(tabla_uc) or not (pol["para"] & p) or (pol["excepto"] & p):
+            continue
+        if not _cumple(pol["cuando"], tags_t):
+            continue
+        cols = {}
+        for alias, cond in pol["columnas"].items():
+            hallada = [c for c, tg in TAGS_COLUMNA.get(tabla_uc, {}).items() if _cumple(cond, tg)]
+            if not hallada:
+                break
+            cols[alias] = hallada[0]
+        else:
+            res.append({**pol, "resueltas": cols})
+    return res
+
+
+def _expresion(pol):
+    params, cuerpo = FUNCIONES[pol["funcion"]]
+    args = [pol["resueltas"].get(a, a) if isinstance(a, str) and a in pol["resueltas"] else
+            (f"'{a}'" if isinstance(a, str) else str(a)) for a in pol["usando"]]
+    for prm, val in zip(params, args):
+        cuerpo = re.sub(rf"\b{prm}\b", val, cuerpo)
+    return cuerpo
+
+
+def consultar(tabla_uc, df=None, usuario=None):
+    """Lee la tabla como lo haría Unity Catalog para el usuario: permisos + filtro de filas + máscaras."""
+    usuario = usuario or USUARIO_ACTUAL["valor"]
+    ok, faltan = puede_leer(usuario, tabla_uc)
+    if not ok:
+        raise PermissionError(f"PERMISSION_DENIED: {usuario} no tiene {', '.join(faltan)}")
+    df = df if df is not None else spark.table(T_CLIENTES)
+    pols = politicas_efectivas(usuario, tabla_uc)
+    filtros = {_expresion(p) for p in pols if p["tipo"] == "ROW FILTER"}
+    if len(filtros) > 1:
+        raise RuntimeError("Solo puede aplicar un filtro de filas distinto por tabla y usuario: acceso bloqueado")
+    for f in filtros:
+        df = df.filter(F.expr(f))
+    mascaras = {}
+    for p in [p for p in pols if p["tipo"] == "COLUMN MASK"]:
+        mascaras.setdefault(p["resueltas"][p["sobre"]], set()).add(_expresion(p))
+    for col, exprs in mascaras.items():
+        if len(exprs) > 1:
+            raise RuntimeError(f"COLUMN_MASKS_FEATURE_NOT_SUPPORTED.MULTIPLE_MASKS en la columna {col}")
+        df = df.withColumn(col, F.expr(exprs.pop()))
+    return df
+
+
+_INICIAL = copy.deepcopy((GRUPOS, TAGS, TAGS_COLUMNA))
+
+
+def reiniciar():
+    """Vuelve al estado inicial: sin concesiones ni políticas, grupos y etiquetas originales, usuario ana."""
+    g, t, tc = copy.deepcopy(_INICIAL)
+    for actual, original in ((GRUPOS, g), (TAGS, t), (TAGS_COLUMNA, tc)):
+        actual.clear()
+        actual.update(original)
+    CONCESIONES.clear()
+    POLITICAS.clear()
+    como("ana@empresa.com")
+
+
+def borrar_todo():
+    spark.sql(f"DROP TABLE IF EXISTS {T_CLIENTES}")
+    for v in ("v_clientes_dinamica",):
+        spark.sql(f"DROP VIEW IF EXISTS {v}")
+    CONCESIONES.clear()
+    POLITICAS.clear()
+
+
+borrar_todo()
+spark.createDataFrame([
+    (1, "Laura Gómez", "laura@correo.com", "3001234567", "CO", 4_500_000),
+    (2, "John Smith", "john@mail.com", "2125550101", "US", 7_200),
+    (3, "Pedro Ruiz", "pedro@correo.com", "3109876543", "CO", 3_100_000),
+    (4, "Emily Chen", "emily@mail.com", "4155550199", "US", 9_800),
+    (5, "Valentina Ríos", "vale@correo.com", "3204567890", "CO", 6_000_000),
+], "id INT, nombre STRING, email STRING, telefono STRING, region STRING, ingreso BIGINT").write.saveAsTable(T_CLIENTES)
+print("✅ Preparación lista | tabla", T_CLIENTES, "(en el emulador: ventas.crm.clientes)")
+print("   como(usuario), conceder/revocar(priv, objeto, principal), tiene(...), puede_leer(...)")
+print("   TAGS, TAGS_COLUMNA, FUNCIONES, crear_politica(...), politicas_efectivas(...), consultar(tabla_uc), reiniciar()")
+'''

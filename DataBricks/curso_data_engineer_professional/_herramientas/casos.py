@@ -908,6 +908,51 @@ CASOS = {
              "destroy borra los recursos desplegados: solo para entornos temporales (por ejemplo, uno por PR)."),
         ]),
     },
+    22: {
+        "privilegios": ("¿qué privilegio conceder?", [
+            ("Un analista debe leer todas las tablas del esquema ventas.oro, también las que se creen después.", "si",
+             "USE CATALOG en ventas, USE SCHEMA y SELECT en ventas.oro: lo concedido en el esquema se hereda en sus "
+             "tablas actuales y futuras."),
+            ("Dar ALL PRIVILEGES en el catálogo a todo el equipo de analítica para que no pidan permisos.", "no",
+             "Rompe el mínimo privilegio: podrían modificar o borrar. Concede solo lo que necesitan, a un grupo."),
+            ("Que todos vean qué tablas existen (para descubrirlas) sin poder leer sus datos.", "si",
+             "BROWSE en el catálogo: ven metadatos en el Catalog Explorer y pueden pedir acceso."),
+            ("Conceder SELECT a cada persona por separado.", "no",
+             "Concede a grupos: altas y bajas se gestionan en el grupo, no en cientos de concesiones."),
+            ("El job de producción escribe en ventas.plata.", "depende",
+             "Al service principal del job: USE CATALOG, USE SCHEMA, SELECT en las fuentes y MODIFY (y CREATE TABLE "
+             "si crea tablas) solo en ese esquema."),
+        ]),
+        "mecanismo": ("¿vista dinámica, filtro/máscara o política ABAC?", [
+            ("Ocultar el email en una tabla concreta excepto para el grupo de soporte.", "si",
+             "Máscara de columna en la tabla (ALTER TABLE ... ALTER COLUMN email SET MASK) o una política ABAC si "
+             "hay más tablas con emails."),
+            ("Cientos de tablas con columnas de PII que cambian cada mes.", "si",
+             "ABAC: etiqueta las columnas con governed tags (pii) y una política en el catálogo las enmascara a "
+             "todas, incluidas las tablas nuevas."),
+            ("Copiar la tabla filtrada para cada región.", "no",
+             "Duplica datos y permisos: un filtro de filas (o una política) da a cada usuario solo su región sobre "
+             "la misma tabla."),
+            ("Una vista que combina tablas y debe mostrar datos distintos por grupo.", "si",
+             "Vista dinámica con is_account_group_member() / current_user(): la lógica vive en la vista."),
+            ("Un filtro manual en la tabla y además una política ABAC de filtro sobre la misma tabla.", "no",
+             "Un filtro o máscara aplicados a mano entran en conflicto con los de ABAC en el mismo objetivo: elige uno."),
+        ]),
+        "abac": ("¿cómo diseñar la política ABAC?", [
+            ("Enmascarar todas las columnas etiquetadas pii = email en el catálogo.", "si",
+             "CREATE POLICY ... ON CATALOG ... COLUMN MASK ... MATCH COLUMNS has_tag_value('pii','email') AS c ON "
+             "COLUMN c: una sola política para todo el catálogo."),
+            ("Dos políticas distintas que enmascaran la misma columna para el mismo usuario.", "no",
+             "Solo puede resolverse una máscara distinta por columna y usuario: la consulta falla con MULTIPLE_MASKS."),
+            ("El equipo de cumplimiento debe ver los datos reales.", "si",
+             "Inclúyelo en EXCEPT de las políticas: es la forma de quedar exento (ser dueño o admin no exime)."),
+            ("Crear una política sin permisos sobre el esquema.", "no",
+             "Hace falta MANAGE sobre el objeto (o ser su dueño) y EXECUTE sobre la función."),
+            ("Etiquetar la tabla con sensibilidad = alta y filtrar solo esas tablas.", "si",
+             "WHEN has_tag_value('sensibilidad','alta'): la condición de tabla también ve las etiquetas heredadas del "
+             "catálogo o esquema."),
+        ]),
+    },
 }
 
 
