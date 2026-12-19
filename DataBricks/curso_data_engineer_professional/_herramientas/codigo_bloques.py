@@ -1963,3 +1963,107 @@ ciudades = F.element_at(F.array(*[F.lit(c) for c in ("Bogotá", "Medellín", "Ca
 print("✅ Preparación lista |", ", ".join(T.values()))
 print("   fijar(clave, valor), plan(df), estrategia_join(df), particiones(df), cronometrar(fn), archivos_leidos(df)")
 '''
+
+
+PREP_B19 = r'''
+# 🧰 Preparación del Bloque 19: un mini proyecto con transformaciones y pruebas que se ejecutan con pytest
+import builtins, importlib, os, subprocess, sys, tempfile, textwrap
+os.environ.setdefault("PYARROW_IGNORE_TIMEZONE", "1")
+from pathlib import Path
+from pyspark.sql import functions as F, types as Ty
+from pyspark.testing import assertDataFrameEqual, assertSchemaEqual
+from pyspark.errors import PySparkAssertionError
+
+try:
+    import pytest
+except ImportError:  # en serverless o en clusters sin pytest
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pytest"], check=True)
+    import pytest
+
+PROYECTO = Path(tempfile.gettempdir()) / f"{PREFIJO}_proyecto"
+TABLA_SALIDA = tabla(f"{PREFIJO}_total_ciudad")
+builtins.spark_curso = spark            # la fixture de conftest.py reutiliza esta sesión
+
+TRANSFORMACIONES = """
+from pyspark.sql import DataFrame, functions as F
+
+
+def limpiar_pedidos(df: DataFrame) -> DataFrame:
+    \"\"\"Quita duplicados por id_pedido y montos no positivos; normaliza email y ciudad.\"\"\"
+    return (df.dropDuplicates(["id_pedido"])
+              .filter(F.col("monto") > 0)
+              .withColumn("email", F.lower(F.trim("email")))
+              .withColumn("ciudad", F.initcap(F.trim("ciudad"))))
+
+
+def total_por_ciudad(df: DataFrame) -> DataFrame:
+    return df.groupBy("ciudad").agg(F.round(F.sum("monto"), 2).alias("total"), F.count("*").alias("pedidos"))
+
+
+def con_impuesto(tasa: float):
+    \"\"\"Devuelve una transformación para usar con DataFrame.transform.\"\"\"
+    def _aplicar(df: DataFrame) -> DataFrame:
+        return df.withColumn("monto_con_impuesto", F.round(F.col("monto") * (1 + tasa), 2))
+    return _aplicar
+"""
+
+CONFTEST = """
+import builtins
+import pytest
+from pyspark.sql import SparkSession
+
+
+@pytest.fixture(scope="session")
+def spark():
+    # En un repositorio real: SparkSession local o DatabricksSession.builder.getOrCreate() (Databricks Connect)
+    return getattr(builtins, "spark_curso", None) or SparkSession.builder.getOrCreate()
+"""
+
+
+def escribir(nombre, codigo):
+    """Escribe un archivo del mini proyecto."""
+    ruta = PROYECTO / nombre
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(textwrap.dedent(codigo).lstrip())
+    return ruta
+
+
+def ejecutar_pytest(*argumentos, archivo=None):
+    """Ejecuta pytest sobre el proyecto (o solo sobre `archivo`) y devuelve el código de salida:
+    0 = todo pasó, 1 = alguna prueba falló, 2 = error al importar o recoger las pruebas."""
+    sys.dont_write_bytecode = True                     # sin __pycache__ en el workspace
+    for m in [m for m in sys.modules if m.startswith(("transformaciones", "test_"))]:
+        del sys.modules[m]                             # recargar los cambios
+    if str(PROYECTO) not in sys.path:
+        sys.path.insert(0, str(PROYECTO))
+    destino = PROYECTO / archivo if archivo else PROYECTO
+    return int(pytest.main([str(destino), "-q", "-p", "no:cacheprovider", *argumentos]))
+
+
+def importar_transformaciones():
+    if str(PROYECTO) not in sys.path:
+        sys.path.insert(0, str(PROYECTO))
+    sys.modules.pop("transformaciones", None)
+    return importlib.import_module("transformaciones")
+
+
+def pedidos_crudos():
+    return spark.createDataFrame([
+        (1, " Ana@Correo.COM ", "bogotá ", 120.0), (1, " Ana@Correo.COM ", "bogotá ", 120.0),
+        (2, "luis@correo.com", "MEDELLÍN", 80.5), (3, "eva@correo.com", "cali", -5.0),
+        (4, "SOL@correo.com", " cali", 40.25), (5, "rui@correo.com", "Bogotá", 0.0),
+    ], "id_pedido INT, email STRING, ciudad STRING, monto DOUBLE")
+
+
+def borrar_todo():
+    import shutil
+    shutil.rmtree(PROYECTO, ignore_errors=True)
+    spark.sql(f"DROP TABLE IF EXISTS {TABLA_SALIDA}")
+
+
+borrar_todo()
+escribir("transformaciones.py", TRANSFORMACIONES)
+escribir("conftest.py", CONFTEST)
+print("✅ Preparación lista | proyecto en", PROYECTO)
+print("   escribir(nombre, codigo), ejecutar_pytest(*args, archivo=None), importar_transformaciones(), pedidos_crudos()")
+'''

@@ -777,6 +777,45 @@ CASOS = {
              "la tabla."),
         ]),
     },
+    19: {
+        "que_probar": ("¿merece una prueba unitaria?", [
+            ("Una función que deduplica, filtra y normaliza pedidos.", "si",
+             "Es lógica de negocio pura: con un DataFrame pequeño de entrada y otro esperado se prueba en segundos."),
+            ("Un spark.read.table seguido de un write.saveAsTable sin lógica.", "no",
+             "No hay lógica propia que probar: eso lo cubre una prueba de integración (o nada)."),
+            ("Una UDF que calcula el dígito de verificación de un NIT.", "si",
+             "Lógica con casos límite (vacíos, letras, longitudes): pytest.mark.parametrize con muchos casos."),
+            ("Un notebook de 600 líneas con lógica mezclada con lecturas y escrituras.", "depende",
+             "Así no se puede probar: primero extrae la lógica a funciones (DataFrame entra, DataFrame sale) en un "
+             "archivo .py y prueba esas funciones."),
+            ("El cálculo de un KPI que el área de finanzas reporta a la junta.", "si",
+             "Cuanto más caro es un error, más vale la prueba: casos normales, vacíos, nulos y duplicados."),
+        ]),
+        "tipo_prueba": ("¿prueba unitaria, de integración o expectativa?", [
+            ("Comprobar que limpiar_pedidos quita montos negativos.", "si",
+             "Prueba unitaria: datos inventados en memoria, sin tablas, en el CI antes de desplegar."),
+            ("Comprobar que el job completo escribe la tabla de oro con el esquema correcto.", "si",
+             "Prueba de integración: ejecuta el pipeline sobre un esquema de pruebas con datos pequeños y verifica "
+             "la tabla resultante."),
+            ("Rechazar en producción filas con email nulo que llegan de un proveedor.", "no",
+             "Eso no es una prueba de código: es calidad de datos en ejecución → expectativas del pipeline."),
+            ("Probar el código contra un cluster real desde tu IDE.", "si",
+             "Databricks Connect: pytest local con DatabricksSession, ejecutando en el cómputo remoto."),
+            ("Una prueba unitaria que lee la tabla de producción.", "no",
+             "Lenta, frágil y cambia cada día: las pruebas unitarias crean sus propios datos."),
+        ]),
+        "comparar": ("¿qué opción de assertDataFrameEqual?", [
+            ("El resultado de un groupBy sale en distinto orden en cada ejecución.", "si",
+             "checkRowOrder=False (por defecto): compara sin importar el orden."),
+            ("El total calculado es 100.00000001 y el esperado 100.0.", "si",
+             "Tolerancia rtol/atol (por defecto 1e-5 y 1e-8): los decimales de coma flotante no rompen la prueba."),
+            ("Pruebas un orderBy y el orden importa.", "si", "checkRowOrder=True."),
+            ("La columna sale nullable=True y tu esquema esperado dice False.", "depende",
+             "ignoreNullable=True es el valor por defecto; ponlo en False solo si la nulabilidad es parte del contrato."),
+            ("Comparas solo df.count() del resultado con el esperado.", "no",
+             "Contar no detecta valores mal calculados: compara el contenido con assertDataFrameEqual."),
+        ]),
+    },
 }
 
 
