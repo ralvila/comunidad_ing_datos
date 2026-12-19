@@ -4,8 +4,8 @@
 
 | Orden | Archivo | Tiempo |
 |---|---|---|
-| 1 | 📓 [`B02_teoria_streaming_estado.ipynb`](B02_teoria_streaming_estado.ipynb): teoría, ejemplos, referencias y 4 ejercicios resueltos | 3 h |
-| 2 | 📘 [`B02_guia_teorica.pdf`](B02_guia_teorica.pdf): guía de lectura con diagramas, notas al pie, glosario y bibliografía | 1 h |
+| 1 | 📓 [`B02_teoria_streaming_estado.ipynb`](B02_teoria_streaming_estado.ipynb): teoría, ejemplos ejecutables, **casos hipotéticos** (✅ sí aplica / ❌ no aplica / ⚠️ depende), referencias y 4 ejercicios resueltos | 3 h |
+| 2 | 📘 [`B02_guia_teorica.pdf`](B02_guia_teorica.pdf): guía de lectura con diagramas, tabla de casos hipotéticos, notas al pie, glosario y bibliografía | 1 h |
 | 3 | 🏋️ [`B02_ejercicios.ipynb`](B02_ejercicios.ipynb): 7 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2-3 h |
 | 4 | 📝 [`B02_evaluacion.pdf`](B02_evaluacion.pdf): 25 preguntas tipo examen | 50 min |
 | 5 | ✅ [`B02_evaluacion_solucionario.pdf`](B02_evaluacion_solucionario.pdf): respuestas con explicación de cada opción | 30 min |

@@ -4,8 +4,8 @@
 
 | Orden | Archivo | Tiempo |
 |---|---|---|
-| 1 | 📓 [`B21_teoria_despliegue.ipynb`](B21_teoria_despliegue.ipynb): teoría, ejemplos, referencias y 4 ejercicios resueltos | 3 h |
-| 2 | 📘 [`B21_guia_teorica.pdf`](B21_guia_teorica.pdf): guía de lectura con diagramas, notas al pie, glosario y bibliografía | 1 h |
+| 1 | 📓 [`B21_teoria_despliegue.ipynb`](B21_teoria_despliegue.ipynb): teoría, ejemplos ejecutables, **casos hipotéticos** (✅ sí aplica / ❌ no aplica / ⚠️ depende), referencias y 4 ejercicios resueltos | 3 h |
+| 2 | 📘 [`B21_guia_teorica.pdf`](B21_guia_teorica.pdf): guía de lectura con diagramas, tabla de casos hipotéticos, notas al pie, glosario y bibliografía | 1 h |
 | 3 | 🏋️ [`B21_ejercicios.ipynb`](B21_ejercicios.ipynb): 7 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2-3 h |
 | 4 | 📝 [`B21_evaluacion.pdf`](B21_evaluacion.pdf): 25 preguntas tipo examen | 50 min |
 | 5 | ✅ [`B21_evaluacion_solucionario.pdf`](B21_evaluacion_solucionario.pdf): respuestas con explicación de cada opción | 30 min |

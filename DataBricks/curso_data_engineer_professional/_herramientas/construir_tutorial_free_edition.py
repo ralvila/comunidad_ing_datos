@@ -33,7 +33,7 @@ figura_flujo(ruta_fig)
 
 el = []
 el += portada("Tutorial<br/>Databricks Free Edition", "Cómo crear tu cuenta y preparar el curso paso a paso",
-              "Versión 1.0 · Diciembre 2026 · Tiempo estimado: 20 minutos")
+              "Curso Data Engineer Professional · Versión 1.0 · Diciembre 2026 · Tiempo estimado: 20 minutos")
 
 el.append(P("Resumen del recorrido", "h1"))
 el.append(figura(ruta_fig, "Los cinco pasos para dejar listo tu entorno.", 16))
@@ -69,23 +69,23 @@ el += tabla(["Sección", "Para qué la usaremos"], [
     ["Workspace", "Carpetas y notebooks. Aquí importaremos el repositorio del curso."],
     ["Catalog", "Explorador de Unity Catalog: catálogos, esquemas, tablas y volúmenes. Allí verás los datos del curso."],
     ["Compute", "En Free Edition solo hay cómputo serverless; no hace falta crear clusters."],
-    ["SQL Editor", "Consultas SQL con el SQL warehouse (Bloque 12)."],
-    ["Jobs &amp; Pipelines", "Pipelines declarativos y Lakeflow Jobs (Bloques 14 a 17)."],
+    ["SQL Editor", "Consultas SQL, alertas y vistas materializadas (Bloques 15, 16 y 24)."],
+    ["Jobs &amp; Pipelines", "Pipelines declarativos y Lakeflow Jobs (Bloques 9 a 11, 14 y 15)."],
     ["Tu avatar (arriba a la derecha)", "Settings: preferencias, tema oscuro, tokens de acceso y cuentas de Git vinculadas."],
 ], anchos=[1.5, 3.5])
 
 el.append(P("Paso 3. Importar el repositorio del curso (Git folder)", "h1"))
 el.append(P("Un <b>Git folder</b> es una carpeta del workspace conectada a un repositorio de Git"
             + L("Databricks: operaciones con Git folders", "https://docs.databricks.com/aws/en/repos/git-operations-with-repos")
-            + ". Así tendrás todos los notebooks y datos del curso, y podrás recibir actualizaciones."))
+            + ". Así tendrás todos los notebooks y guías del curso, y podrás recibir actualizaciones."))
 el += lista([
     "En la barra lateral, haz clic en <b>Workspace</b> y entra a tu carpeta de usuario (<i>Users &gt; tu correo</i>).",
     "Arriba a la derecha, haz clic en <b>Create &gt; Git folder</b>.",
     "En <b>Git repository URL</b> pega: <i>https://github.com/ralvila/comunidad_ing_datos</i>",
     "En <b>Git provider</b> selecciona <b>GitHub</b>. Deja el nombre de carpeta que propone (<i>comunidad_ing_datos</i>).",
     "Deja <b>Sparse checkout mode</b> desactivado y haz clic en <b>Create Git folder</b>.",
-    "Navega a <i>comunidad_ing_datos &gt; DataBricks &gt; curso_data_engineer_associate</i>. Verás las carpetas "
-    "<i>00_inicio</i>, <i>datos</i> y <i>bloque_01_...</i>",
+    "Navega a <i>comunidad_ing_datos &gt; DataBricks &gt; curso_data_engineer_professional</i>. Verás las carpetas "
+    "<i>00_inicio</i> y <i>bloque_01_...</i> a <i>bloque_25_...</i>",
 ], numerada=True)
 el.append(caja("alerta", "Si Databricks te pide credenciales de Git, ve a <b>Settings &gt; Linked accounts</b>, "
                          "elige <b>GitHub</b> y conéctate con tu cuenta (puedes crear una gratis en github.com). "
@@ -93,19 +93,20 @@ el.append(caja("alerta", "Si Databricks te pide credenciales de Git, ve a <b>Set
 
 el.append(P("Paso 4. Abrir el primer notebook y conectar el cómputo", "h1"))
 el += lista([
-    "Abre <i>bloque_01_plataforma_workspace &gt; B01_teoria_plataforma</i>.",
+    "Abre <i>bloque_01_ingesta_bronce &gt; B01_teoria_ingesta_bronce</i>.",
     "Arriba a la derecha verás el botón <b>Connect</b>. Haz clic y elige <b>Serverless</b>. "
     "Tarda unos segundos en quedar en verde.",
     "Haz clic en la primera celda de código (la de <b>Configuración</b>) y pulsa <b>Shift + Enter</b>.",
-    "Debe aparecer el mensaje <i>Entorno listo</i> y <i>RUTA_DATOS = /Volumes/workspace/curso_de/datos</i>.",
-    "Continúa celda por celda con <b>Shift + Enter</b>. Para ejecutar todo: menú <b>Run all</b>.",
+    "Debe aparecer el mensaje <i>Entorno listo</i> y <i>RUTA_DATOS = /Volumes/workspace/curso_dep/datos</i>.",
+    "Ejecuta la segunda celda (<b>Preparación</b> del bloque): genera los datos sintéticos del bloque. Luego continúa "
+    "celda por celda con <b>Shift + Enter</b>. Para ejecutar todo: menú <b>Run all</b>.",
 ], numerada=True)
-el.append(P("La celda de configuración crea el esquema <i>workspace.curso_de</i> y el volumen "
-            "<i>datos</i>, y copia allí los archivos del curso. Puedes comprobarlo en <b>Catalog &gt; workspace "
-            "&gt; curso_de &gt; Volumes &gt; datos</b>."))
+el.append(P("La celda de configuración crea el esquema <i>workspace.curso_dep</i> y el volumen "
+            "<i>datos</i>. Este curso no trae archivos de datos: cada bloque genera los suyos (deterministas) en la "
+            "celda de preparación. Puedes ver las tablas en <b>Catalog &gt; workspace &gt; curso_dep</b>."))
 el.append(caja("nota", "Cada notebook del curso trae su propia celda de configuración al inicio. Si cierras el "
                        "navegador o el cómputo se desconecta por inactividad, <b>vuelve a ejecutar esa celda</b>: "
-                       "las variables de Python se pierden al reconectar."))
+                       "las variables de Python se pierden al reconectar. Después ejecuta también la celda de preparación."))
 
 el.append(CondPageBreak(8 * cm))
 el.append(P("Paso 5. Trabajar sin perder tus cambios", "h1"))
@@ -115,9 +116,7 @@ el += lista([
     "Antes de resolver ejercicios, haz una copia: clic derecho sobre el notebook &gt; <b>Clone</b>, y elige "
     "como destino una carpeta propia, por ejemplo <i>Users/tu correo/mis_ejercicios</i>.",
     "Trabaja en la copia. Las copias no se ven afectadas por los Pull del curso.",
-    "Las copias fuera del Git folder no encuentran sola la carpeta <i>datos/</i>, pero no hay problema: "
-    "si los datos ya están en el volumen (porque ejecutaste antes un notebook del Git folder), la celda "
-    "de configuración los usa directamente.",
+    "Las copias funcionan igual fuera del Git folder: cada notebook trae su configuración y genera sus datos.",
 ])
 el.append(P("Recibir actualizaciones del curso", "h2"))
 el += lista([
@@ -127,17 +126,16 @@ el += lista([
 
 el.append(P("Limitaciones de Free Edition que debes conocer", "h1"))
 el += tabla(["Limitación", "Impacto en el curso"], [
-    ["Solo cómputo serverless", "No puedes crear clusters clásicos. Algunas APIs de bajo nivel (sparkContext, RDDs) "
-                                "no están disponibles; el curso lo indica y ofrece alternativas."],
+    ["Solo cómputo serverless", "No hay clusters clásicos ni Spark UI completa. Los Bloques 17 y 18 explican la Spark UI "
+                                "y practican con planes (explain) y métricas."],
     ["Cuotas de uso diarias", "Si superas la cuota, el cómputo se apaga hasta el día siguiente. Tus datos y notebooks se conservan."],
-    ["Internet saliente restringido", "Solo dominios de confianza. Por eso los datos se copian desde el repositorio."],
-    ["Un solo SQL warehouse (2X-Small)", "Suficiente para el Bloque 12 y los dashboards."],
-    ["Máximo 5 tareas de Jobs a la vez y un pipeline activo de cada tipo", "Los Bloques 14 a 17 están diseñados con pocos pasos para no superar el límite."],
-    ["Sin conectores CDC de bases de datos de Lakeflow Connect", "El Bloque 8 los explica en teoría y practica la ingesta con archivos y APIs."],
-    ["Sin ubicaciones externas propias", "Las tablas externas (Bloques 4 y 22) se estudian en teoría."],
+    ["Internet saliente restringido", "Sin Kafka ni bases externas: los Bloques 1, 2 y 12 usan fuentes simuladas."],
+    ["Sin conectores de bases de datos de Lakeflow Connect ni ubicaciones externas propias", "Bloque 12: teoría y emulador."],
+    ["Funciones de cuenta limitadas (service principals, Clean Rooms, algunas tablas del sistema)",
+     "Bloques 13, 16, 21 y 22: sintaxis real en el texto y práctica con emuladores en Python."],
+    ["Límites de jobs y pipelines simultáneos", "Los ejemplos usan pocos pasos."],
     ["Uso no comercial", "Es para aprender; no se debe usar con datos de producción de una empresa."],
-    ["Cuentas inactivas", "Pueden eliminarse. Exporta lo que quieras conservar."],
-], anchos=[1.5, 3.5])
+], anchos=[1.7, 3.3])
 el.append(P("Fuente: " + "<link href='https://docs.databricks.com/aws/en/getting-started/free-edition-limitations' color='#257de0'>"
             "Free Edition limitations</link>."))
 
@@ -147,10 +145,10 @@ el += tabla(["Síntoma", "Causa probable", "Solución"], [
      "Ejecuta la primera celda de código del notebook."],
     ["PERMISSION_DENIED al crear el esquema", "Tu catálogo no se llama workspace o no tienes permisos.",
      "En la celda de configuración cambia CATALOGO por uno donde puedas crear esquemas (míralo en Catalog)."],
-    ["No encontré la carpeta datos/... descargando desde GitHub", "El notebook se importó fuera del Git folder.",
-     "Abre el notebook desde el Git folder del curso, o deja que la celda descargue los datos."],
-    ["Error al descargar desde GitHub", "Free Edition restringe el acceso a internet.",
-     "Importa el repositorio completo como Git folder (Paso 3)."],
+    ["NameError: T is not defined o tabla inexistente", "No se ejecutó la celda de preparación del bloque.",
+     "Ejecuta la segunda celda de código (Preparación)."],
+    ["Una celda dice que solo corre en Databricks", "Está protegida con EN_DATABRICKS y una variable USAR_... en False.",
+     "Si tu workspace tiene la función, cambia la variable a True y vuelve a ejecutar."],
     ["La celda queda en espera mucho tiempo", "El cómputo serverless se está iniciando o se agotó la cuota diaria.",
      "Espera un minuto; si persiste, revisa el mensaje de cuota y vuelve al día siguiente."],
     ["sparkContext / RDD no disponible", "Serverless usa Spark Connect.", "Es esperado; usa la API de DataFrames."],
@@ -161,14 +159,15 @@ el.append(P("Si no tienes internet estable, puedes usar Spark local. Requiere Py
 el.append(codigo('''
 python -m venv .venv
 source .venv/bin/activate          # En Windows: .venv\\Scripts\\activate
-pip install pyspark==4.0.1 delta-spark==4.0.0 jupyter pandas pyarrow
+pip install pyspark==4.0.1 delta-spark==4.0.0 jupyter "pandas>=2.2,<3" pyarrow
+pip install pytest setuptools wheel pyyaml   # bloques 19, 20, 21 y 24
 jupyter notebook                   # abre el notebook desde el repo clonado
 '''))
 el.append(P("La celda de configuración detecta que no estás en Databricks, crea una <i>SparkSession</i> "
-            "local y usa la carpeta <i>datos/</i> del repositorio. La función <i>display()</i> se reemplaza "
-            "por <i>show()</i>."))
+            "local con Delta Lake y guarda las tablas en una carpeta temporal. La función <i>display()</i> se "
+            "reemplaza por <i>show()</i>. Lo exclusivo de Databricks se practica con los emuladores del curso."))
 el.append(Spacer(1, 6))
-el.append(caja("tip", "¿Listo? Vuelve al README del curso y empieza por el Bloque 1: primero el notebook de teoría, "
-                      "luego la guía en PDF, el cuaderno de ejercicios y, al final, la evaluación."))
+el.append(caja("tip", "¿Listo? Vuelve al README del curso y empieza por el Bloque 1: primero el notebook de teoría (con sus "
+                      "casos hipotéticos), luego la guía en PDF, el cuaderno de ejercicios y, al final, la evaluación."))
 
 construir(DESTINO, el, "Tutorial Databricks Free Edition", "Tutorial · Databricks Free Edition")

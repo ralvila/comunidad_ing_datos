@@ -4,8 +4,8 @@
 
 | Orden | Archivo | Tiempo |
 |---|---|---|
-| 1 | 📓 [`B22_teoria_seguridad_abac.ipynb`](B22_teoria_seguridad_abac.ipynb): teoría, ejemplos, referencias y 4 ejercicios resueltos | 3 h |
-| 2 | 📘 [`B22_guia_teorica.pdf`](B22_guia_teorica.pdf): guía de lectura con diagramas, notas al pie, glosario y bibliografía | 1 h |
+| 1 | 📓 [`B22_teoria_seguridad_abac.ipynb`](B22_teoria_seguridad_abac.ipynb): teoría, ejemplos ejecutables, **casos hipotéticos** (✅ sí aplica / ❌ no aplica / ⚠️ depende), referencias y 4 ejercicios resueltos | 3 h |
+| 2 | 📘 [`B22_guia_teorica.pdf`](B22_guia_teorica.pdf): guía de lectura con diagramas, tabla de casos hipotéticos, notas al pie, glosario y bibliografía | 1 h |
 | 3 | 🏋️ [`B22_ejercicios.ipynb`](B22_ejercicios.ipynb): 7 ejercicios (medio, difícil, súper difícil) con pistas y comprobación automática, sin soluciones | 2-3 h |
 | 4 | 📝 [`B22_evaluacion.pdf`](B22_evaluacion.pdf): 25 preguntas tipo examen | 50 min |
 | 5 | ✅ [`B22_evaluacion_solucionario.pdf`](B22_evaluacion_solucionario.pdf): respuestas con explicación de cada opción | 30 min |
