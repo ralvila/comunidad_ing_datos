@@ -687,6 +687,48 @@ CASOS = {
              "Las tablas del sistema son de solo lectura."),
         ]),
     },
+    17: {
+        "particionar": ("¿particionar, liquid clustering o nada?", [
+            ("Una tabla nueva de 50 GB que se filtra por cliente y por fecha.", "si",
+             "Liquid clustering CLUSTER BY (id_cliente, fecha): sin elegir granularidad ni sufrir particiones "
+             "pequeñas, y se pueden cambiar las claves."),
+            ("Particionas por id_cliente una tabla con 2 millones de clientes.", "no",
+             "Millones de particiones diminutas: el log y el listado de archivos se vuelven lentos. Alta "
+             "cardinalidad → clustering."),
+            ("Una tabla de 300 MB.", "no",
+             "No la particiones: sería todo archivos pequeños. Con uno o pocos archivos ya se lee entera rápido."),
+            ("Una tabla de 80 TB que se borra por mes completo por retención legal.", "depende",
+             "Particionar por mes (particiones de más de 1 GB) facilita borrar y aislar; el clustering también "
+             "funciona y hoy es lo recomendado salvo que necesites ese aislamiento."),
+            ("No sabes qué columnas se filtrarán y la tabla es gestionada en Unity Catalog.", "si",
+             "CLUSTER BY AUTO: la optimización predictiva elige las claves según las consultas reales."),
+        ]),
+        "mantenimiento": ("¿qué mantenimiento hace falta?", [
+            ("Una tabla gestionada con la optimización predictiva activada.", "no",
+             "Databricks ejecuta OPTIMIZE, VACUUM y ANALYZE cuando conviene; no programes jobs de mantenimiento."),
+            ("Un streaming escribe cada minuto y la tabla tiene 80 000 archivos de 100 KB.", "si",
+             "Compactar con OPTIMIZE (y activar optimized writes / auto compaction o la optimización predictiva)."),
+            ("Haces OPTIMIZE ZORDER BY todas las noches sobre una tabla de 20 TB.", "depende",
+             "ZORDER reescribe todo lo que toca y no es incremental. Migrar a liquid clustering hace el "
+             "OPTIMIZE incremental."),
+            ("Cambiaste las claves de clustering y quieres que los datos viejos se reorganicen ya.", "si",
+             "OPTIMIZE ... FULL reagrupa todos los datos con las claves nuevas (sin FULL, solo los datos nuevos)."),
+            ("Muchos DELETE pequeños en una tabla de 5 TB.", "si",
+             "Deletion vectors: marcan filas borradas sin reescribir archivos; REORG ... APPLY (PURGE) o la "
+             "optimización predictiva los limpian luego."),
+        ]),
+        "propiedades": ("¿toco esta propiedad?", [
+            ("Las consultas filtran por la columna 40 y data skipping no funciona.", "si",
+             "Las estadísticas se recogen de las primeras 32 columnas: usa delta.dataSkippingStatsColumns (o "
+             "reordena) para incluirla."),
+            ("Activas UniForm para que Snowflake lea la tabla como Iceberg.", "si",
+             "delta.universalFormat.enabledFormats = 'iceberg' genera metadatos Iceberg sin copiar datos."),
+            ("Subes delta.minReaderVersion para usar una función nueva sin revisar los lectores.", "no",
+             "Las table features cambian el protocolo: lectores antiguos o externos pueden dejar de leer la tabla."),
+            ("Fijas delta.targetFileSize = 1 MB para que los archivos sean pequeños y rápidos.", "no",
+             "Archivos tan pequeños empeoran todo. Deja el tamaño automático salvo un motivo medido."),
+        ]),
+    },
 }
 
 

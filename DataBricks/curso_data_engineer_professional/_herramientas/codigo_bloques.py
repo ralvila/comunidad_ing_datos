@@ -1823,3 +1823,64 @@ print("✅ Preparación lista | tablas del sistema del curso:")
 for n, t in SIS.items():
     print(f"   SIS['{n}'] → {t}")
 '''
+
+PREP_B17 = r'''
+# 🧰 Preparación del Bloque 17: eventos escritos en muchos archivos pequeños para comparar diseños de tabla
+import json
+from pyspark.sql import functions as F
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("eventos_pequenos", "eventos_por_fecha", "eventos_lc", "eventos_dv")}
+SIN_AUTO = ("'delta.autoOptimize.optimizeWrite' = 'false', 'delta.autoOptimize.autoCompact' = 'false'")
+
+
+def generar_eventos(n=300_000):
+    return spark.range(n).select(
+        F.col("id").alias("id_evento"),
+        (F.col("id") % 500).alias("id_cliente"),
+        F.expr("date_add(DATE'2026-03-01', CAST((id DIV 500) % 60 AS INT))").alias("fecha"),
+        F.element_at(F.array(*[F.lit(x) for x in ("web", "app", "tienda")]), ((F.col("id") / 7).cast("int") % 3 + 1))
+        .alias("canal"),
+        F.round(F.col("id") * 13 % 1000 / 10, 2).alias("monto"))
+
+
+def archivos(t):
+    """Número de archivos de datos de la versión actual (DESCRIBE DETAIL)."""
+    return spark.sql(f"DESCRIBE DETAIL {t}").first().numFiles
+
+
+def archivos_con(t, condicion):
+    """Archivos que contienen alguna fila que cumple la condición: lo mínimo que una consulta tendría que leer."""
+    return spark.table(t).filter(condicion).select("_metadata.file_path").distinct().count()
+
+
+def historial(t):
+    return [r.operation for r in spark.sql(f"DESCRIBE HISTORY {t}").orderBy("version").collect()]
+
+
+def metricas(t, version=None):
+    h = spark.sql(f"DESCRIBE HISTORY {t}")
+    fila = (h.filter(F.col("version") == version) if version is not None else h.orderBy(F.desc("version"))).first()
+    return dict(fila.operationMetrics)
+
+
+def log_local(t):
+    """Solo en local: lee los commits JSON del _delta_log (en Unity Catalog no se accede a la ruta de una tabla gestionada)."""
+    from pathlib import Path
+    ubicacion = spark.sql(f"DESCRIBE DETAIL {t}").first().location.replace("file:", "")
+    commits = sorted(str(p) for p in Path(ubicacion, "_delta_log").glob("*.json"))
+    return spark.read.json(commits).withColumn("commit", F.col("_metadata.file_name"))
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+borrar_todo()
+# 200 archivos pequeños, como dejaría un streaming con micro-lotes frecuentes
+(generar_eventos().repartition(200).write
+ .option("delta.autoOptimize.optimizeWrite", "false").saveAsTable(T["eventos_pequenos"]))
+spark.sql(f"ALTER TABLE {T['eventos_pequenos']} SET TBLPROPERTIES ({SIN_AUTO})")
+print("✅ Preparación lista |", T["eventos_pequenos"], "con", archivos(T["eventos_pequenos"]), "archivos")
+print("   generar_eventos(), archivos(t), archivos_con(t, cond), historial(t), metricas(t), log_local(t), T, SIN_AUTO")
+'''
