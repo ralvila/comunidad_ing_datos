@@ -1884,3 +1884,82 @@ spark.sql(f"ALTER TABLE {T['eventos_pequenos']} SET TBLPROPERTIES ({SIN_AUTO})")
 print("✅ Preparación lista |", T["eventos_pequenos"], "con", archivos(T["eventos_pequenos"]), "archivos")
 print("   generar_eventos(), archivos(t), archivos_con(t, cond), historial(t), metricas(t), log_local(t), T, SIN_AUTO")
 '''
+
+
+PREP_B18 = r'''
+# 🧰 Preparación del Bloque 18: ventas, clientes y una tabla con sesgo para leer planes y comparar joins
+import contextlib, io, re, time
+from pyspark.sql import functions as F
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("ventas", "ventas_ordenadas", "clientes", "ventas_sesgo")}
+
+
+def fijar(clave, valor):
+    """Cambia una configuración de Spark; en serverless algunas no se pueden cambiar y solo se avisa."""
+    try:
+        spark.conf.set(clave, str(valor))
+        return True
+    except Exception as e:
+        print(f"⚠️  {clave} no se puede cambiar aquí ({type(e).__name__}); se usa el valor por defecto")
+        return False
+
+
+def plan(df, modo="formatted"):
+    """Devuelve como texto lo que imprime df.explain(modo)."""
+    salida = io.StringIO()
+    with contextlib.redirect_stdout(salida):
+        df.explain(mode=modo)
+    return salida.getvalue()
+
+
+def estrategia_join(df):
+    """Estrategias de join que aparecen en el plan físico."""
+    return sorted(set(re.findall(r"(BroadcastHashJoin|SortMergeJoin|ShuffledHashJoin|BroadcastNestedLoopJoin)",
+                                 plan(df, "simple"))))
+
+
+def particiones(df):
+    """Filas por partición física (spark_partition_id): muestra el sesgo y el efecto de AQE."""
+    return [r["count"] for r in df.groupBy(F.spark_partition_id().alias("p")).count().orderBy("p").collect()]
+
+
+def cronometrar(fn):
+    inicio = time.time()
+    resultado = fn()
+    return resultado, round(time.time() - inicio, 2)
+
+
+def archivos_leidos(df):
+    """Archivos distintos de los que salen las filas del DataFrame (después de los filtros)."""
+    return df.select("_metadata.file_path").distinct().count()
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+
+
+borrar_todo()
+fijar("spark.sql.adaptive.enabled", "true")
+ciudades = F.element_at(F.array(*[F.lit(c) for c in ("Bogotá", "Medellín", "Cali", "Lima", "Quito")]),
+                        (F.col("id") % 5 + 1).cast("int"))
+(spark.range(10_000).select(F.col("id").alias("id_cliente"), ciudades.alias("ciudad"),
+                            (F.col("id") % 3 == 0).alias("vip"))
+ .write.saveAsTable(T["clientes"]))
+(spark.range(600_000).select(
+    F.col("id").alias("id_venta"), (F.col("id") * 7 % 10_000).alias("id_cliente"),
+    F.expr("date_add(DATE'2026-01-01', CAST(id % 180 AS INT))").alias("fecha"),
+    F.round(F.col("id") % 997 / 3, 2).alias("monto"))
+ .repartition(12).write.option("delta.autoOptimize.optimizeWrite", "false").saveAsTable(T["ventas"]))
+# Las mismas ventas escritas en 12 archivos ordenados por fecha: cada archivo cubre un rango de días
+(spark.table(T["ventas"]).repartitionByRange(12, "fecha").sortWithinPartitions("fecha")
+ .write.option("delta.autoOptimize.optimizeWrite", "false").saveAsTable(T["ventas_ordenadas"]))
+# El cliente 0 concentra la mitad de las ventas: una clave caliente
+(spark.range(400_000).select(
+    F.col("id").alias("id_venta"),
+    F.when(F.col("id") % 2 == 0, F.lit(0)).otherwise(F.col("id") % 10_000).alias("id_cliente"),
+    F.round(F.col("id") % 997 / 3, 2).alias("monto"))
+ .write.saveAsTable(T["ventas_sesgo"]))
+print("✅ Preparación lista |", ", ".join(T.values()))
+print("   fijar(clave, valor), plan(df), estrategia_join(df), particiones(df), cronometrar(fn), archivos_leidos(df)")
+'''

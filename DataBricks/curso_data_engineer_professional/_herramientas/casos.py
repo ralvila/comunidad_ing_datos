@@ -729,6 +729,54 @@ CASOS = {
              "Archivos tan pequeños empeoran todo. Deja el tamaño automático salvo un motivo medido."),
         ]),
     },
+    18: {
+        "joins": ("¿qué estrategia de join conviene?", [
+            ("Unes 2 000 millones de ventas con una tabla de 5 000 tiendas (2 MB).", "si",
+             "Broadcast: la tabla pequeña se copia a cada ejecutor y la grande no se mueve (sin shuffle). Spark lo "
+             "hace solo por debajo de autoBroadcastJoinThreshold; si no, pista BROADCAST."),
+            ("Fuerzas BROADCAST sobre una tabla de clientes de 40 GB.", "no",
+             "El driver y cada ejecutor tendrían que guardarla entera: errores de memoria. Para dos tablas grandes, "
+             "sort-merge join."),
+            ("Unes dos tablas de 2 TB por id_pedido.", "si",
+             "Sort-merge join (el de por defecto para tablas grandes): shuffle de ambas por la clave. Si se repite a "
+             "diario, clustering por la clave reduce lo que se lee."),
+            ("Un join tarda horas y en la Spark UI una tarea tarda 50 veces más que la mediana.", "depende",
+             "Es sesgo (skew). Con AQE el skew join parte la partición grande solo; si no basta, filtra la clave "
+             "caliente aparte o usa salting."),
+            ("La tabla pequeña es pequeña solo después de un filtro.", "si",
+             "AQE ve el tamaño real en tiempo de ejecución y cambia sort-merge por broadcast sin que hagas nada."),
+        ]),
+        "cache": ("¿qué caché usar?", [
+            ("Varios usuarios leen las mismas tablas Delta en un SQL warehouse.", "si",
+             "La caché de disco (disk cache) guarda copias locales de los archivos Parquet de forma automática y se "
+             "invalida sola cuando la tabla cambia."),
+            ("df.cache() de un DataFrame que solo usas una vez.", "no",
+             "Cachear cuesta memoria y tiempo de materializar; solo compensa si se reutiliza varias veces en la "
+             "misma sesión."),
+            ("Un notebook de exploración reutiliza 10 veces el mismo DataFrame filtrado en un cluster clásico.", "si",
+             "df.cache() (o persist) evita recalcularlo; libera con unpersist() al terminar."),
+            ("Usas cache() en serverless.", "no",
+             "Serverless no admite cachear DataFrames; confía en la caché de disco y en la caché de resultados."),
+            ("Cacheas una tabla que otro job actualiza cada 5 minutos.", "depende",
+             "La caché de Spark no ve los cambios: leerías datos viejos. La caché de disco sí se invalida; para "
+             "datos que cambian, mejor no cachear con Spark."),
+        ]),
+        "diagnostico": ("síntoma → causa → solución", [
+            ("Query Profile: se leen 12 000 archivos de 12 000 con un filtro por fecha.", "si",
+             "No hay pruning: organiza la tabla (liquid clustering por fecha) o revisa que la columna tenga "
+             "estadísticas."),
+            ("Spark UI: 'Spill (Disk)' de cientos de GB en una etapa de agregación.", "si",
+             "Las particiones no caben en memoria: más particiones de shuffle (o AQE), nodos con más memoria, o "
+             "reducir datos antes del shuffle."),
+            ("El job es lento y subes el número de workers sin mirar nada.", "no",
+             "Primero diagnostica: si el problema es sesgo o falta de pruning, más workers no ayudan y cuestan más."),
+            ("Una consulta lenta de ayer en un warehouse: quieres ver cuánto leyó y quién la lanzó.", "si",
+             "system.query.history (o el historial de consultas): read_bytes, total_duration_ms, executed_by."),
+            ("Miles de tareas de pocos milisegundos en cada etapa.", "depende",
+             "Demasiadas particiones o archivos pequeños: AQE coalesce, menos particiones de shuffle u OPTIMIZE de "
+             "la tabla."),
+        ]),
+    },
 }
 
 
