@@ -2674,3 +2674,111 @@ print("✅ Preparación lista | tabla", T_CLIENTES, "(en el emulador: ventas.crm
 print("   como(usuario), conceder/revocar(priv, objeto, principal), tiene(...), puede_leer(...)")
 print("   TAGS, TAGS_COLUMNA, FUNCIONES, crear_politica(...), politicas_efectivas(...), consultar(tabla_uc), reiniciar()")
 '''
+
+
+PREP_B23 = r'''
+# 🧰 Preparación del Bloque 23: datos personales para seudonimizar, anonimizar, detectar y documentar
+import shutil, tempfile
+from pathlib import Path
+from pyspark.sql import functions as F, Window
+
+T = {n: tabla(f"{PREFIJO}_{n}") for n in ("clientes", "tokens", "mensajes", "mensajes_limpios", "clientes_seud")}
+CHECKPOINT = str(Path(tempfile.gettempdir()) / f"{PREFIJO}_chk")
+
+# En Databricks la sal sale de un secreto: dbutils.secrets.get("privacidad", "sal_hash"). Nunca en el código.
+USAR_SECRETO = False   # True si creaste el ámbito de secretos "privacidad" con la clave "sal_hash"
+SAL = dbutils.secrets.get("privacidad", "sal_hash") if EN_DATABRICKS and USAR_SECRETO else "sal-de-demo-no-usar"
+
+
+def hash_con_sal(col, sal=None):
+    """SHA-256 de (sal + valor): seudónimo estable, no reversible sin la sal."""
+    return F.sha2(F.concat(F.lit(sal or SAL), F.col(col).cast("string")), 256)
+
+
+def tokenizar(df, col):
+    """Reemplaza cada valor distinto por un token TK-xxxxxx y guarda la correspondencia en la bóveda (T['tokens'])."""
+    nuevos = df.select(F.col(col).alias("valor")).distinct()
+    if spark.catalog.tableExists(T["tokens"]):
+        existentes = spark.table(T["tokens"])
+        base = existentes.count()
+        nuevos = nuevos.join(existentes, "valor", "left_anti")
+    else:
+        base = 0
+    (nuevos.withColumn("n", F.row_number().over(Window.orderBy("valor")) + base)
+     .select("valor", F.format_string("TK-%06d", "n").alias("token"))
+     .write.mode("append").saveAsTable(T["tokens"]))
+    bov = spark.table(T["tokens"])
+    return df.join(bov.withColumnRenamed("valor", col), col, "left").drop(col).withColumnRenamed("token", col)
+
+
+def detokenizar(df, col):
+    bov = spark.table(T["tokens"]).withColumnRenamed("token", col)
+    return df.join(bov, col, "left").drop(col).withColumnRenamed("valor", col)
+
+
+PATRONES = {   # reglas de detección (expresiones regulares de Java)
+    "EMAIL": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
+    "TELEFONO": r"\b3\d{2}[ -]?\d{3}[ -]?\d{4}\b",
+    "TARJETA": r"\b(?:\d{4}[ -]?){3}\d{4}\b",
+    "CEDULA": r"\b\d{7,10}\b",
+}
+
+
+def enmascarar_texto(col, patrones=None):
+    """Sustituye cada patrón por [ETIQUETA] (el orden importa: primero los más específicos)."""
+    c = F.col(col)
+    for etiqueta, rx in (patrones or PATRONES).items():
+        c = F.regexp_replace(c, rx, f"[{etiqueta}]")
+    return c
+
+
+def detectar(col, patrones=None):
+    """Array con las etiquetas de PII encontradas en el texto."""
+    return F.filter(F.array(*[F.when(F.col(col).rlike(rx), F.lit(e)) for e, rx in (patrones or PATRONES).items()]),
+                    lambda x: x.isNotNull())
+
+
+def k_anonimato(df, cuasi):
+    """Tamaño del grupo más pequeño de filas con los mismos cuasi-identificadores."""
+    return df.groupBy(*cuasi).count().agg(F.min("count")).first()[0]
+
+
+def escribir_mensajes(lote):
+    filas = {1: [(1, "Hola, soy Laura, mi correo es laura.gomez@correo.com y mi celular 300 123 4567"),
+                 (2, "Pagué con la tarjeta 4111 1111 1111 1111, ¿por qué no llega el pedido?")],
+             2: [(3, "Mi cédula es 1023456789, actualicen mis datos por favor"),
+                 (4, "Todo bien, gracias por la atención")]}[lote]
+    spark.createDataFrame(filas, "id INT, texto STRING").write.mode("append").saveAsTable(T["mensajes"])
+
+
+def procesar_stream():
+    """Streaming incremental: enmascara el texto de los mensajes nuevos y los escribe en la tabla limpia."""
+    q = (spark.readStream.table(T["mensajes"])
+         .select("id", detectar("texto").alias("pii"), enmascarar_texto("texto").alias("texto"))
+         .writeStream.option("checkpointLocation", CHECKPOINT).trigger(availableNow=True)
+         .toTable(T["mensajes_limpios"]))
+    q.awaitTermination()
+
+
+def borrar_todo():
+    for t in T.values():
+        spark.sql(f"DROP TABLE IF EXISTS {t}")
+    shutil.rmtree(CHECKPOINT, ignore_errors=True)
+
+
+borrar_todo()
+spark.createDataFrame([
+    (1, "Laura Gómez", "laura.gomez@correo.com", "3001234567", "1023456789", 34, "Bogotá", "110111", "diabetes"),
+    (2, "Pedro Ruiz", "pedro.ruiz@correo.com", "3109876543", "80123456", 41, "Bogotá", "110221", "ninguno"),
+    (3, "Valentina Ríos", "vale.rios@correo.com", "3204567890", "1098765432", 29, "Medellín", "050001", "asma"),
+    (4, "Carlos Mejía", "carlos.m@correo.com", "3157654321", "79876543", 52, "Cali", "760001", "hipertensión"),
+    (5, "Sara León", "sara.leon@correo.com", "3012223344", "1012345678", 37, "Bogotá", "110111", "ninguno"),
+    (6, "Andrés Díaz", "andres.d@correo.com", "3185556677", "1034567890", 45, "Medellín", "050021", "asma"),
+    (7, "Lucía Mora", "lucia.mora@correo.com", "3127778899", "52345678", 31, "Cali", "760042", "ninguno"),
+    (8, "Jorge Peña", "jorge.p@correo.com", "3169990011", "71234567", 58, "Bogotá", "110221", "diabetes"),
+], "id INT, nombre STRING, email STRING, telefono STRING, cedula STRING, edad INT, ciudad STRING, cod_postal STRING, "
+   "diagnostico STRING").write.saveAsTable(T["clientes"])
+print("✅ Preparación lista |", T["clientes"], "(8 clientes con datos personales)")
+print("   hash_con_sal(col), tokenizar(df, col), detokenizar(df, col), PATRONES, enmascarar_texto(col), detectar(col)")
+print("   k_anonimato(df, cuasi), escribir_mensajes(lote), procesar_stream()")
+'''

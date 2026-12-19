@@ -953,6 +953,50 @@ CASOS = {
              "catálogo o esquema."),
         ]),
     },
+    23: {
+        "tecnica": ("¿qué técnica de privacidad?", [
+            ("Unir datos de ventas y soporte por cliente sin que los analistas vean la cédula.", "si",
+             "Seudonimizar con hash con sal (o token): el mismo cliente tiene el mismo seudónimo en ambas tablas y "
+             "se puede unir."),
+            ("Hash SHA-256 de la cédula sin sal.", "no",
+             "Las cédulas son pocos millones de valores: se calcula el hash de todas y se revierte por diccionario. "
+             "Usa una sal secreta."),
+            ("Soporte necesita, en casos justificados, recuperar el email real del cliente.", "si",
+             "Tokenización con bóveda: el token se puede revertir solo con acceso a la tabla de correspondencias."),
+            ("Publicar un conjunto de datos abierto sobre salud.", "depende",
+             "Seudonimizar no basta (sigue siendo dato personal): suprime identificadores, generaliza edad y "
+             "código postal y comprueba k-anonimato."),
+            ("Guardar la sal del hash en el código del notebook.", "no",
+             "Quien vea el código puede revertir los seudónimos: guárdala en un secreto (dbutils.secrets)."),
+        ]),
+        "deteccion": ("¿cómo detectar la PII?", [
+            ("Emails y teléfonos con formato fijo en una columna de texto libre.", "si",
+             "Reglas (expresiones regulares): baratas, deterministas y sirven en lotes y streaming."),
+            ("Nombres de personas y direcciones en comentarios libres.", "si",
+             "Las reglas fallan con nombres: ai_mask (o un modelo) reconoce entidades en lenguaje natural."),
+            ("Descubrir qué columnas de 3 000 tablas tienen datos sensibles.", "si",
+             "Clasificación de datos de Unity Catalog: escanea y etiqueta con class.* de forma incremental."),
+            ("Confiar en que nadie escribirá datos personales en el campo 'comentario'.", "no",
+             "Siempre acaban llegando: detecta y enmascara en la ingesta."),
+            ("Enmascarar con una regex de 7-10 dígitos sin más contexto.", "depende",
+             "Atrapa cédulas, pero también números de pedido: ordena los patrones de más a menos específico y "
+             "revisa falsos positivos."),
+        ]),
+        "olvido": ("¿qué hacer con el derecho al olvido?", [
+            ("Un cliente pide que se borren sus datos de una tabla Delta.", "si",
+             "DELETE y después VACUUM cuando pase la retención: hasta entonces los datos siguen en versiones "
+             "anteriores (time travel)."),
+            ("Hacer DELETE y considerar el trabajo terminado.", "no",
+             "Los archivos antiguos siguen ahí hasta el VACUUM; con deletion vectors, hasta reescribirlos (REORG ... "
+             "APPLY (PURGE))."),
+            ("La tabla tiene Change Data Feed activado.", "depende",
+             "Los cambios (con los valores borrados) quedan en el CDF hasta que la retención y el VACUUM los eliminen."),
+            ("Guardar los datos personales separados en una tabla de identidad, y el resto con un seudónimo.", "si",
+             "Borrar al cliente es borrar una fila de la tabla de identidad (o su token): el resto queda anónimo."),
+            ("Bajar la retención a 0 horas para borrar todo ya.", "no",
+             "Rompe lectores y streams en curso; usa la retención configurada y planifica el VACUUM."),
+        ]),
+    },
 }
 
 
