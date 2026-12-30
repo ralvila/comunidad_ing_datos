@@ -8,17 +8,20 @@ PALETA = [AZUL, NARANJA, AQUA, VIOLETA, AMARILLO, ROJO]
 
 
 def _partir(t, n):
-    return "\n".join("\n".join(textwrap.wrap(p, n)) or "" for p in t.split("\n"))
+    return "\n".join("\n".join(textwrap.wrap(p, n, break_long_words=False)) or "" for p in t.split("\n"))
 
 
 def flujo(destino, pasos, colores=None, detalle=None):
     """Cajas de izquierda a derecha con flechas. `detalle`: texto pequeño bajo cada caja."""
     n = len(pasos)
     ancho = 40 / n
-    fig, ax = lienzo(9.5, 2.5 if detalle else 1.6, (0, 40), (0 if detalle else 4, 10))
+    fig, ax = lienzo(9.5, 1.95 if detalle else 1.6, (0, 40), (2.2 if detalle else 4, 10))
+    letras = int(ancho * 1.75)
     for i, p in enumerate(pasos):
+        largo = max(map(len, p.split()))
         c = (colores or PALETA)[i % len(colores or PALETA)]
-        caja(ax, i * ancho + 0.2, 5, ancho - 1.6, 4, _partir(p, int(ancho * 1.75)), c, tam=8.5)
+        caja(ax, i * ancho + 0.2, 5, ancho - 1.6, 4, _partir(p, letras), c,
+             tam=8.5 if largo <= letras else 8.5 * letras / largo)
         if i < n - 1:
             flecha(ax, (i + 1) * ancho - 1.3, 7, (i + 1) * ancho + 0.15, 7)
         if detalle:

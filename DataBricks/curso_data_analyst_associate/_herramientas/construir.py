@@ -66,7 +66,7 @@ class Ejecutor:
 def _celda(v):
     if isinstance(v, float):
         return f"{v:.2f}".rstrip("0").rstrip(".") if abs(v) < 1e15 else str(v)
-    t = str(v)
+    t = str(v).replace("spark_catalog", "workspace")
     return t if len(t) <= 160 else t[:157] + "..."
 
 
@@ -79,6 +79,10 @@ def construir(n, ej):
     por_fuente = {s["fuente"]: s for s in sal}
     cache = {"salidas": [{k: por_fuente["%sql\n" + it[1]][k] for k in ("columnas", "filas", "total")}
                          for it in b.items if it[0] == "sql"], "ejercicios": {}}
+    for it in b.items:
+        r = por_fuente.get("%sql\n" + it[1]) if it[0] == "sql" else None
+        if r and r["columnas"] and not r["total"] and "🧱" not in it[1]:
+            print(f"⚠️ Bloque {n}: resultado vacío en: {it[1][:90]!r}", file=sys.stderr)
     CACHE.mkdir(exist_ok=True)
     f = CACHE / f"b{n:02d}.json"
     f.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
