@@ -54,6 +54,8 @@ class Ejecutor:
             if c.source.startswith("%sql") and df is not None and df.columns:
                 if "operationParameters" in df.columns:      # DESCRIBE HISTORY: solo las columnas útiles
                     df = df.select("version", "operation")
+                elif "numFiles" in df.columns:               # DESCRIBE DETAIL
+                    df = df.select("format", "name", "numFiles", "sizeInBytes")
                 elif len(df.columns) > 9:
                     df = df.select(*df.columns[:9])
                 filas = df.collect()

@@ -8,28 +8,24 @@ REF = re.compile(r"\{\{([^|{}]+)\|([^{}]+)\}\}")
 
 def en_linea(texto, notas=False):
     """**negrita**, *cursiva*, `código`, [enlace](url) y, si notas=True, {{Título|url}} como nota al pie."""
-    trozos, guardados = re.split(r"(`[^`]+`)", texto), []
-    for t in trozos:
-        if len(t) > 2 and t[0] == t[-1] == "`":
-            guardados.append(f'<font name="Mono" size="85%">{escape(t[1:-1])}</font>')
-            continue
-        refs = []
+    codigos, refs = [], []
 
-        def guardar_ref(m):
-            refs.append((m.group(1), m.group(2)))
-            return f"\x00{len(refs) - 1}\x00"
-        t = REF.sub(guardar_ref if notas else "", t)
-        t = escape(EMOJI.sub("", t))
-        t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<link href="\2" color="#257de0">\1</link>', t)
-        t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
-        t = re.sub(r"(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])", r"<i>\1</i>", t)
-        t = re.sub("\x00(\\d+)\x00", lambda m: "{{nota:%s. <link href='%s' color='#257de0'>%s</link>}}" % (
-            escape(refs[int(m.group(1))][0]), refs[int(m.group(1))][1], refs[int(m.group(1))][1]), t)
-        guardados.append(t)
-    salida = "".join(guardados)
-    # negrita o cursiva que abarca un trozo de código
-    salida = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", salida)
-    return salida.replace('size="85%"', 'size="8.6"')
+    def guardar_codigo(m):
+        codigos.append(f'<font name="Mono" size="8.6">{escape(m.group(1))}</font>')
+        return f"\x01{len(codigos) - 1}\x01"
+
+    def guardar_ref(m):
+        refs.append((m.group(1), m.group(2)))
+        return f"\x00{len(refs) - 1}\x00"
+    t = re.sub(r"`([^`]+)`", guardar_codigo, texto)
+    t = REF.sub(guardar_ref if notas else "", t)
+    t = escape(EMOJI.sub("", t))
+    t = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<link href="\2" color="#257de0">\1</link>', t)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    t = re.sub(r"(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])", r"<i>\1</i>", t)
+    t = re.sub("\x00(\\d+)\x00", lambda m: "{{nota:%s. <link href='%s' color='#257de0'>%s</link>}}" % (
+        escape(refs[int(m.group(1))][0]), refs[int(m.group(1))][1], refs[int(m.group(1))][1]), t)
+    return re.sub("\x01(\\d+)\x01", lambda m: codigos[int(m.group(1))], t)
 
 
 def bloques_pdf(md, notas=True):

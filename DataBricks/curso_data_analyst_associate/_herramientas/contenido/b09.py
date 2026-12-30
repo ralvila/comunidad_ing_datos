@@ -47,8 +47,11 @@ CREATE OR REPLACE TABLE b09_clientes_csv AS
 SELECT * EXCEPT (_rescued_data)
 FROM read_files('/Volumes/workspace/curso_analista/datos/b09/clientes_csv/', format => 'csv', header => true)""", dbx=True)
 b.md("""
-Para otros formatos cambia una palabra: `format => 'parquet'` o `format => 'json'`. Una carpeta Parquet o Delta también se consulta directamente con
-``SELECT * FROM parquet.`/Volumes/...` `` o ``delta.`ruta` ``.
+Para otros formatos cambia una palabra: `format => 'parquet'` o `format => 'json'`. También puedes consultar una carpeta sin crear una tabla:
+
+```sql
+SELECT * FROM parquet.`/Volumes/workspace/curso_analista/datos/carpeta/`;
+```
 """)
 
 b.sec("Gestionada o externa", """
